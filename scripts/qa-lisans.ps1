@@ -6,7 +6,7 @@ $separator = ' ' + [char]0x2014 + ' '
 
 Push-Location $root
 try {
-    $tree = cargo tree --locked -p uzlastirma-ui --target x86_64-pc-windows-msvc --edges normal,no-proc-macro --prefix none --format '{p}|{l}'
+    $tree = cargo tree --color never --locked -p uzlastirma-ui --target x86_64-pc-windows-msvc --edges normal,no-proc-macro --prefix none --format '{p}|{l}'
     if ($LASTEXITCODE -ne 0) { throw 'cargo tree failed' }
 } finally {
     Pop-Location
