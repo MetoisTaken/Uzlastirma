@@ -1,0 +1,24 @@
+name: Özellik isteği
+description: Uygulama için yeni bir özellik veya iyileştirme önerin
+title: "[Öneri]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Hangi ihtiyacı veya sorunu çözüyor?
+      description: Günlük uzlaştırma iş akışınızda neyi kolaylaştıracak?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Önerilen çözüm
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Ek bilgi veya mevzuat dayanağı (isteğe bağlı)
+    validations:
+      required: false

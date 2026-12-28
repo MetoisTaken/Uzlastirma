@@ -1,0 +1,46 @@
+name: Hata bildirimi
+description: Uygulamada karşılaştığınız bir sorunu bildirin
+title: "[Hata]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Lütfen ekran görüntüsü veya hata metni eklerken **gerçek kişilere ait T.C. kimlik no, telefon, adres veya dosya bilgilerini gizleyin**.
+  - type: input
+    id: version
+    attributes:
+      label: Uygulama sürümü
+      placeholder: "örn. 1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows sürümü ve ekran ölçeği
+      placeholder: "örn. Windows 11 24H2, %125 ölçek"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Ne oldu?
+      description: Hatanın kısa ve net açıklaması.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Yeniden üretim adımları
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Beklenen davranış
+    validations:
+      required: false
