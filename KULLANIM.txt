@@ -1,0 +1,243 @@
+UZLAŞTIRMA PROGRAMI — KULLANIM KILAVUZU
+
+Bu klasör taşınabilir (portable) sürümdür. Kurulum gerektirmez.
+Tek dosya yeterlidir: Uzlastirma.exe
+İlk çalıştırmada exe'nin yanında (veya --data-dir ile verilen klasörde)
+  Veriler\      : SQLite veritabanı + ZIP yedekleri + pencere/tema/sıralama tercihleri
+  Dosyalar\     : üretilen Word/PDF belgeleri (dosya bazlı klasörler)
+  Templates\    : Word şablonları (exe içinden otomatik çıkarılır)
+klasörleri oluşturulur.
+
+VERİ GÜVENLİĞİ VE KİŞİSEL VERİLER
+- Kişisel verilerin bulunduğu yerler:
+  * Veriler\data\uzlastirma.db : uzlaştırmacı profili, dosya kayıtları,
+    tarafların T.C. kimlik, adres, telefon, suç ve reddiyat bilgileri
+  * Veriler\backups\           : alınan yedek ZIP arşivleri
+  * Dosyalar\                  : üretilen teklif, ek belge ve raporlar
+- Cihaz koruması: Kayıtlar yalnızca bu bilgisayarda yerel olarak tutulur.
+  Bilgisayarınızın kaybolması veya çalınması durumunda tam koruma için
+  Windows'ta BitLocker (veya Cihaz Şifrelemesi) açık tutmanız önerilir.
+- UYAP oturum güvenliği:
+  * UYAP oturum çerezi hiçbir zaman diske yazılmaz; yalnızca uygulama açıkken
+    bellekte (RAM) tutulur.
+  * Uygulama kapatıldığında veya 30 dakika boyunca işlem yapılmadığında UYAP
+    oturumu sunucuda otomatik sonlandırılır ve yerel tarayıcı oturum artıkları
+    temizlenir.
+- Taşınabilir bellekte (USB) dikkat edilecekler:
+  * Kayıp/çalınma riskine karşı USB üzerinde çalışıyorsanız BitLocker To Go
+    kullanmanız önerilir.
+  * Programı kapatmadan USB belleği çıkarmayın; veritabanı hasar görebilir.
+  * Program klasörünü ortak bilgisayarlara, sembolik bağlantılı/yönlendirilmiş
+    klasörlere veya herkese açık klasörlere kopyalamayın.
+  * Önemli değişikliklerden sonra düzenli yedek alın ve yedeği ayrı bir
+    ortamda saklayın.
+- Kurtarma ekranı: Veritabanı okunamazsa veya silinmişse program boş kurulum
+  açmaz; "Kayıtlar okunamadı" ekranıyla verilerinize dokunmadan "Yeniden dene",
+  "Yedekten geri yükle" ve "Kayıt klasörünü aç" seçeneklerini sunar.
+- Yarıda kalan geri yükleme: Elektrik kesilirse eski kayıtlarınız sonraki açılışta
+  kendiliğinden geri gelir. Hangi kayıtların geçerli olduğu anlaşılamıyorsa program
+  hiçbir klasöre dokunmaz ve kayıtların yerini ekranda yazar.
+
+İLK ÇALIŞTIRMA VE HOŞ GELDİN EKRANI
+- İlk açılışta iki seçenekli Hoş Geldin ekranı açılır:
+  * e-Devlet ile Otomatik Kurulum: e-Devlet girişinden sonra profil, aktif ve
+    son 2 yılın dosyaları, taraflar ve reddiyatlar otomatik aktarılır.
+  * Elle Kurulum: Tamamen çevrimdışı olarak Uzlaştırmacı Profili formuyla
+    başlayabilirsiniz. Ad ve soyad, T.C. kimlik numarası (11 rakam) ve
+    Uzlaştırmacı sicil numarası (*) zorunludur. Telefon, e-posta, banka/şube,
+    IBAN ve adres isteğe bağlıdır.
+- Elle girilen verilerin korunması: UYAP eşitlemesi kullanıcının elle girip
+  kaydettiği hiçbir alanı asla ezmez.
+
+ŞABLONLAR
+- Templates\ klasöründeki 7 Word şablonu standart {{grup.alan}} değişken
+  biçimini kullanır. Kendi şablonlarınızı düzenlerseniz uygulama var olan
+  şablonlara dokunmaz; yalnızca eksik şablonları exe içinden tamamlar.
+
+TEMA VE GÖRÜNÜM
+- Uygulama açılışta Windows'un açık/koyu temasını ve vurgu rengini (accent) alır;
+  başlık çubuğu ve tüm renkler Windows temasına göre uyarlanır. Windows teması
+  veya vurgu rengi değiştiğinde uygulama açıkken de anında güncellenir.
+- Sol menüdeki "Tema" düğmesi üç seçenekli bir menü açar: Windows, Açık, Koyu.
+  Windows "Animasyonları göster" kapalıysa veya UZ_REDUCED_MOTION=1 ise
+  geçiş animasyonları kapanır.
+- Pencere 640×480'den geniş ekranlara kadar serbestçe boyutlandırılabilir; dar
+  pencerelerde sol menü simge rayına dönüşür, formlar tek sütuna akar.
+  Son pencere boyutu ve konumu Veriler\.uzlastirma-window dosyasında saklanır.
+
+ANASAYFA
+- Dosya listesi, arama kutusu ("Dosyalarda ara": dosya no, suç, taraf, T.C.,
+  telefon; telefonu +90 ile, boşluklu veya bitişik yazabilirsiniz), "Durum" filtresi (Açık / Kapalı / Tümü; eski veride Silinenler),
+  "Sıralama" seçimi (Son tarihe göre / Eklenme tarihine göre / Dosya numarasına
+  göre) ve sol menüde "Yeni dosya" düğmesi bulunur. Arama sonucu boşsa "Aramayı
+  temizle" düğmesi görünür.
+- Her kartta durum rozeti, ek süre rozeti, kalan/geciken gün bilgisi, son gün
+  tarihi, suç özeti ve tarafların adlarıyla rolleri bulunur. "+N kişi" ile
+  diğer tarafları görebilir, "Başa dön" ile ilk gruba dönebilirsiniz.
+  Anasayfada ve Taraflar sekmesinde ad veya rol üzerinde kısa süre bekleyin.
+  Kayıtlı bilgiler, adres ve temsil ilişkileri açılır. Her satırın sağındaki
+  düğme o bilgiyi kopyalar. T.C. kimlik numarası maskeli görünür. “11 haneyi
+  kopyala” tam numarayı sistem panosuna aktarır. Esc bilgi kutusunu kapatır.
+  Dosyada müvekkili seçilen vekiller anasayfada, Taraflar sekmesinde ve yeni
+  oluşturulan raporlarda müvekkilin hemen altında sıralanır.
+  Liste klavyeyle (Yukarı/Aşağı ok, PageUp/PageDown,
+  Home/End, Enter/Boşluk) gezilebilir.
+
+DOSYA DÜZENLEME
+- Üst çubukta "Anasayfaya dön", dosya numarası ve Açık/Kapalı rozeti,
+  kaydedilmemiş değişiklik varsa "Kaydedilmedi" göstergesi, "Klasöre git" ve
+  "Dosyayı kaydet" düğmeleri yer alır.
+- Dosya bilgileri: adli kurum, uzlaştırma numarası, dosya türü (Soruşturma /
+  Kovuşturma), soruşturmada "C. Başsavcılığı Soruşturma No" / kovuşturmada
+  "Mahkeme Adı ve Esası", suç / suçlar ve tarihler (Türkçe takvim).
+  "Sürecin başlangıcı" boş gelir ve mutlaka
+  girilmelidir: yasal süre bu tarihten sayılır, girilmeden dosya kaydedilmez ve
+  belge üretilmez. Tarihler kartının altında yasal son günü
+  ve kalan/geciken günü gösteren "Son gün: ..." satırı bulunur. Altta "Dosyayı sil" (Yalnız kaydı sil / Kaydı ve belgeleri
+  sil) vardır.
+- "Adli kurum" alanı Türkiye genelindeki 81 il ve resmî HSK Adlî Yargı Rehberi
+  kapsamındaki 598 faal adliyeyi (406 bağlı ilçenin yargı çevresi yönlendirmesi
+  dahil) destekleyen aranabilir açılır listedir. İl adı (ör. "İstanbul",
+  "Kocaeli"), bağlı ilçe (ör. "Kadıköy" -> İstanbul Anadolu, "Etimesgut" ->
+  Ankara Batı) veya adliye adıyla anlık arama yapabilir; mevcut dosyalarınızdaki
+  adliyeleri en üstte görebilir, listede olmayan yeni/özel bir adliyeyi de
+  serbestçe yazıp Enter ile ekleyebilirsiniz.
+- Kapalı dosya: Kapatılan dosyalar salt okunur açılır; alanlar değiştirilemez,
+  taraf eklenip silinemez ve belge üretilemez. Düzenlemek için üst çubuktaki
+  "Dosyayı yeniden aç" düğmesini kullanın.
+- Taraflar: 22 rol. "Vekil" seçilince temsil ettiği taraf, baro, sicil
+  numarası, "Önceki vekil bilgisini kullan" ve "Telefonu müvekkilden al"
+  düğmeleri; "Adli Süreçteki Çocuk" seçilince bağlı kanuni temsilci formu ile
+  "Telefonu temsilciden al", "Telefonu çocuktan al" ve "Adresi yukarıdaki taraf
+  adresinden kopyala" düğmeleri görünür. Sağdaki "Dosyadaki taraflar" listesinde
+  bir taraf satırına tıklayarak (veya klavyeyle seçip Enter basarak) o tarafı
+  düzenlemeye açabilir, satırdaki "Sil" düğmesiyle silebilirsiniz. Yeni taraf
+  yazarken "Formu temizle", düzenlerken "Yeni taraf", "Düzenlemeden vazgeç" ve
+  "Tarafı güncelle" düğmeleri kullanılır.
+- Teklif formu: "Teklifleri oluştur" düğmesi teklif alacak her kişi için ayrı
+  Word + PDF üretir; var olan belgeler için "Üzerine yaz / Vazgeç" onayı ister;
+  sonuç penceresinde "Klasörü aç" bulunur. Yeniden üretimde kayıtlı teklif
+  kimliği, teklif tarihi (boşsa boş), yanıt tarihi, durumu ve oluşturulma zamanı
+  korunur; üretim sırasında gelen güncel yanıt ezilmez. Yeni taslakta teklif
+  tarihi kendiliğinden doldurulmaz. Teklif üretimi sırasında girilen rapor yeri/
+  anlatımı kaydedilir ve form kirli bırakılmaz; üretim sürerken yazılan daha yeni
+  kaydedilmemiş düzenleme korunur. Üretim sürerken dosya, profil veya teklif
+  alacak hedef taraflar değişirse eski belge yayımlanmaz; "Teklif üretim
+  sırasında değişti. Belgeyi yeniden oluşturun." uyarısı verilir. Yalnız teklif
+  yanıtı/durumu değişirse üretim tamamlanır ve en güncel yanıt korunur.
+  Teklif formu her zaman iki sayfanın dibine kadar oturur. Ad, adres veya suç
+  uzadıkça üç imza kutusu küçülür (en az 2 cm), kısaldıkça büyür. Yazı boyutu
+  değişmez.
+- Ek belgeler: Ek süre dilekçesi (1. ve 2. ek süre), Muhtıra, SEGBİS,
+  İstinabe ve Tebligat. "Belgeyi oluştur" ile DOCX + PDF birlikte üretilir;
+  ek süre dilekçesi oluşturulduğunda ek süre dosyanın süre hesabına da işlenir
+  (gerekirse "Ek süreyi kaldır" ile kaldırılabilir). İkinci ek süre, birinci ek
+  süre kaydedildikten sonra açılır. İstinabe dilekçesindeki "Talimatın
+  gönderileceği başsavcılık" alanı da 598 adliyelik aranabilir HSK listesiyle
+  çalışır.
+- Uzlaştırma Raporu (Ctrl+5): Uzlaştırma sonucu, rapor tarihi ve rapor yeri
+  bu sekmededir. "Dosya durumu" bölümünden dosyayı kapatabilirsiniz.
+  Sonuç listesindeki seçim rapor türünü ve hazır anlatımı günceller; kendi
+  yazdığınız özel anlatım asla ezilmez. "UZLAŞMA SAĞLANAMAMIŞTIR." ve "UZLAŞMA
+  TEKLİF AŞAMASINDA SONLANDIRILMIŞTIR." genel sonuçları ulaşılamama veya ret
+  sebebi uydurmayan tarafsız anlatım kullanır; eski özel ret/ulaşılamadı türleri,
+  kodları ve özel metinleri korunur. Kısmi uzlaşmada yalnız gerçekten dolu edim
+  satırı edimli sayılır. Rapor yeri yalnız "Raporun düzenlendiği yer ve tarihi"
+  satırına yazılır; başlıktaki kurum bilgisi değişmez. "Kayıtlı edimler" kartında
+  dosyadaki edimleri görürsünüz; edimli/KISMİ sonuçta dolu edimler Word ve PDF
+  raporuna sırasıyla numaralanmış satırlar olarak eklenir, yoksa boş başlık
+  basılmaz. Edimsiz veya edim içermeyen bir sonuç seçiliyorsa kayıtlı edim
+  satırları silinmez; bu çıktıya eklenmez ve kartta bilgi verilir, sonuç yeniden
+  edimli seçilince kullanılabilir. "Sürecin anlatımı" alanını doldurup "Raporu
+  oluştur" düğmesiyle Word + PDF rapor üretebilirsiniz. Anlatımı belge üretmeden
+  saklamak için üst çubuktaki "Dosyayı kaydet" düğmesini (veya Ctrl+S) kullanın.
+  Rapor üçüncü sayfaya taşarsa program yalnız boşlukları azaltarak Word ve PDF'yi
+  iki sayfaya indirir ve bunu sonuç penceresinde yazar: önce onay ve gerekçe
+  bölümü, sonra imzaların arası, en son paragraf aralıkları daralır. İmzalar
+  arasında en az bir boş satır kalır, yazı boyutu değişmez. Yine de sığmıyorsa
+  rapor geniş aralıklarla bırakılır ve anlatımı kısaltmanız önerilir.
+  Boşlukları Word'de kendiniz de ayarlayabilirsiniz: imzaların arası ile onay ve
+  gerekçe bölümü normal boş satırdır. Boş satıra tıklayıp Backspace ile azaltın,
+  Enter ile artırın. Word'de değiştirdiğiniz raporun PDF'sini Word'den "Farklı
+  Kaydet > PDF" ile yenileyin; programın ürettiği PDF kendiliğinden değişmez.
+- Kayıt bütünlüğü: Dosya, rapor taslağı, edimler ve dosya kapatma aynı kayıt
+  işleminde yazılır. Hata olursa hiçbiri yarım kalmaz; formdaki değişiklikler
+  korunur ve yeniden denenebilir. Dilekçe, ek belge ve teklif üretiminde
+  dosyanın ortak rapor alanları (sonuç, tarih, yer), rapor taslağı/edimleri ve
+  belge kaydı da aynı kayıt işleminde yazılır; rapor ayrıca değişmişse çakışma
+  bildirilir ve hiçbir alan yarım kalmaz. Üretim sırasında rapor için tüm
+  taraflar, teklif için hedef taraflar, ek belge/dilekçe için dosya ve profil
+  gibi girdiler değiştirilip kaydedilirse eski çıktı yeni içeriğe bağlanmaz;
+  hata verilir, önceki belge korunur ve yeniden üretim istenir. Yalnız zaman
+  damgası değişmiş aynı içerik yeniden üretimi engellemez. Dosya kapatma ve
+  kaydetme kapalı dosyada reddedilir.
+- Ayrılma ve kapatma koruması: Kaydedilmemiş değişiklik varsa başka ekrana
+  geçerken veya pencereyi kapatırken "Kaydet ve çık", "Kaydetmeden çık" ve
+  "Vazgeç" seçenekleri sorulur.
+
+BELGELER, ARKA PLANDA ÜRETİM VE PDF
+- Belgeler Word veya LibreOffice gerektirmeden yerleşik PDF motoruyla DOCX ve
+  PDF olarak birlikte üretilir. Dosyalar\ altında dosya bazlı klasörlerde
+  saklanır: Teklifler\, Rapor\, Ek Belgeler\, Ek Süre Dilekçeleri\
+- Belge üretimi arka planda çalışır; üretim sırasında ekran donmaz, başka
+  alanlara bakabilirsiniz. Üretim kısa sürede bitmezse alt şeritte ilerleme
+  bilgisi ve "İptal" düğmesi görünür. İptal edildiğinde veya hata oluştuğunda
+  önceki belgeler korunur. Üretim sürerken başka dosyaya geçerseniz sonuç alt
+  şeritte bildirim olarak gösterilir. Dosyayı kapatmak ve yedek almak için
+  üretimin bitmesi beklenir.
+- Dosya henüz kaydedilmemişse belge üretimi onu önce kaydeder.
+- Üretilen Word belgelerinde başlık belge adı, oluşturucu uzlaştırmacı adıdır;
+  şablondan gelebilecek önceki son değiştiren bilgisi temizlenir. Şablonlar ve
+  kullanıcı şablonları üretim sırasında değiştirilmez.
+
+YEDEKLEME VE HAKKINDA
+- Sol menü "Yedekleme":
+  * Otomatik yedekleme: Tek tıkla Aç/Kapat. Haftada bir uygulama açıkken alınır
+    ve son 12 otomatik yedek saklanır.
+  * Elle yedekleme: Tek tıkla "Yedek oluştur" ve "Yedek klasörünü aç".
+  * Kayıtlı yedekler: Tarih, tür, boyut ve satır başına "Geri yükle" ile
+    onaylı kalıcı "Sil" düğmeleri yer alır.
+  * "Bilgisayardan yedek dosyası seç": Listede görünmeyen bir yedek ZIP
+    dosyasını seçip geri yükleyebilirsiniz.
+- Her geri yüklemeden önce mevcut kayıtlarınız için güvenlik yedeği alınır.
+  Geri yüklemeden önce yedekteki tarih ve saat alanları denetlenir; imkânsız
+  bir takvim tarihi (örn. 30 Şubat) veya bozuk alan varsa yalnız alan adı ve
+  güvenli biçim örneği Türkçe bildirilir; dosyadaki ham ad/numara/bozuk metin
+  bildirime veya hata günlüğüne yansıtılmaz ve canlı kayıtlarınız
+  değiştirilmeden durdurulur. Eski yedeklerdeki boşluklu `YYYY-MM-DD HH:MM:SS`
+  zamanları aynı saat korunarak kabul edilir; boş isteğe bağlı zamanlar yok
+  sayılır.
+- Elle alınan yedekler otomatik silinmez.
+- Sol menü "Ayarlar ve hakkında" (veya F1): program sürümü, veri klasörünün
+  yolu ("Klasörü aç"), güncelleme ayarı ve üçüncü taraf lisansları.
+  "Listeyi kopyala" bütün listeyi panoya alır. Lisans metinleri dağıtım
+  paketindeki LISANSLAR.txt dosyasındadır.
+- Programın kaynak kodu: https://github.com/MetoisTaken/uzlastirma
+  Lisansı: AGPL-3.0 (LICENSE.TXT)
+
+GÜNCELLEMELER
+- Program açılışta yeni sürüm olup olmadığına bakar. Varsa arka planda indirir,
+  SHA-256 özetini doğrular ve yeni sürümle kendiliğinden yeniden açılır.
+- O sırada çalışıyorsanız araya girmez. Altta "Sürüm … hazır" yazar; isterseniz
+  "Şimdi yeniden başlat" düğmesine basın, istemezseniz güncelleme programı
+  kapattığınızda kurulur. Kaydedilmemiş değişiklik varsa önce sorulur.
+- Kapatmak için: "Ayarlar ve hakkında" → "Program açılınca güncellemeleri denetle
+  ve kur". Açık kalması önerilir. Kapalıyken "Güncellemeleri denetle" ve "Şimdi
+  güncelle" düğmelerini kullanabilirsiniz.
+- Güncelleme yalnız program dosyalarını yeniler. Veriler\, Dosyalar\ ve Templates\
+  klasörlerinize dokunulmaz.
+- Program dijital olarak imzalı değildir. Windows ilk açılışta "Windows kişisel
+  bilgisayarınızı korudu" uyarısını gösterirse "Ek bilgi → Yine de çalıştır"
+  adımını izleyin.
+
+KISAYOLLAR
+- Ctrl+S          : açık dosyayı veya profili kaydeder
+- Ctrl+N          : yeni dosya oluşturur
+- Ctrl+F          : anasayfada arama kutusuna gider
+- Ctrl+1 … Ctrl+5 : dosya sekmeleri arasında geçer
+- Esc             : açık menü/takvim/onay penceresini kapatır; ekranda geri döner
+                    (kaydedilmemiş değişiklik varsa sorar)
+- F1              : Ayarlar ve hakkında ekranını açar
+- Tab / Shift+Tab : kontroller arasında gezinir; Enter veya Boşluk etkinleştirir
+- Takvimde oklar gün, PageUp/PageDown ay, Shift+PageUp/PageDown yıl,
+  Home/End hafta; Enter seçer. Ay ve yıl seçmek için başlığa tıklayın
