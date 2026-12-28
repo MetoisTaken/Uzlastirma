@@ -1,0 +1,11 @@
+/target/
+/dist/
+Veriler/
+Dosyalar/
+*.db
+*.db-wal
+*.db-shm
+.uzlastirma-*
+.uzl-update-*
+*.onceki
+*.log
