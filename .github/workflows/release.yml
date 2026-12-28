@@ -1,0 +1,55 @@
+name: Yayın
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: Sürüm denetimi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Etiket, Cargo.toml ve CHANGELOG.md aynı sürümü göstermeli
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cargo_version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)"
+          if [ "$version" != "$cargo_version" ]; then
+            echo "::error::Etiket $GITHUB_REF_NAME, Cargo.toml sürümü $cargo_version"
+            exit 1
+          fi
+          grep -qF "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md içinde $version bölümü yok"; exit 1; }
+
+  build:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Yayımla
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: paket
+          path: paket
+      - name: Paketi doğrula
+        working-directory: paket
+        run: grep 'Uzlastirma-Portable-win-x64.zip$' SHA256SUMS.txt | sha256sum --check --strict
+      - name: Sürümü yayımla
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          {
+            awk -v start="## [$version]" 'index($0, start) == 1 { on = 1; next } on && /^## \[/ { exit } on' CHANGELOG.md
+            cat .github/surum-notu.md
+          } > notlar.md
+          gh release create "$GITHUB_REF_NAME" paket/Uzlastirma-Portable-win-x64.zip paket/SHA256SUMS.txt \
+            --verify-tag --title "Uzlaştırma $version" --notes-file notlar.md
