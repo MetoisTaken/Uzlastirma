@@ -1,0 +1,358 @@
+import { AppTheme } from "theme.slint";
+import { IconWinMinimize, IconWinMaximize, IconWinRestore, IconWinClose, IconMacZoom } from "icons.slint";
+import { TooltipState, TipTrigger } from "tooltip.slint";
+import { ViewState } from "view_state.slint";
+
+component WinControlButton inherits Rectangle {
+    in property <string> kind; // "min" | "max" | "restore" | "close"
+    in property <string> label;
+    in property <bool> is-close: false;
+    in property <bool> window-focused: true;
+    callback clicked();
+
+    width: 46px;
+    height: 100%;
+    background: root.is-close
+        ? (area.pressed ? #B22316 : area.has-hover ? #C42B1C : transparent)
+        : (area.pressed ? AppTheme.pressed : area.has-hover ? AppTheme.hover : transparent);
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    animate background { duration: 90ms; easing: ease-out; enabled: AppTheme.motion; }
+
+    property <brush> icon-tint: root.is-close && (area.has-hover || area.pressed)
+        ? #FFFFFF
+        : (area.has-hover || area.pressed)
+            ? AppTheme.text
+            : (root.window-focused ? AppTheme.text : AppTheme.text-3);
+
+    if root.kind == "min" : IconWinMinimize {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 13px;
+        tint: root.icon-tint;
+    }
+    if root.kind == "max" : IconWinMaximize {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 13px;
+        tint: root.icon-tint;
+    }
+    if root.kind == "restore" : IconWinRestore {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 13px;
+        tint: root.icon-tint;
+    }
+    if root.kind == "close" : IconWinClose {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 13px;
+        tint: root.icon-tint;
+    }
+
+    area := TouchArea {
+        clicked => {
+            TooltipState.clear();
+            root.clicked();
+        }
+    }
+
+    TipTrigger {
+        text: root.label;
+        hovered: area.has-hover && !area.pressed;
+        focused: false;
+        anchor-x: root.absolute-position.x;
+        anchor-y: root.absolute-position.y;
+        anchor-w: root.width;
+        anchor-h: root.height;
+    }
+}
+
+component MacTrafficDot inherits Rectangle {
+    in property <string> kind; // "close" | "min" | "zoom"
+    in property <string> label;
+    in property <color> fill-color;
+    in property <color> pressed-color;
+    in property <color> stroke-color;
+    in property <color> glyph-color;
+    in property <bool> group-hovered: false;
+    in property <bool> window-focused: true;
+    out property <bool> hovered: dot-area.has-hover;
+    callback clicked();
+
+    property <bool> active: root.window-focused || root.group-hovered;
+
+    width: 13px;
+    height: 13px;
+    border-radius: 6.5px;
+    background: !root.active
+        ? (AppTheme.dark ? #3D4250 : #CFD4DE)
+        : (dot-area.pressed ? root.pressed-color : root.fill-color);
+    border-width: 1phx;
+    border-color: !root.active
+        ? (AppTheme.dark ? #4C5263 : #BCC2CE)
+        : root.stroke-color;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    if root.group-hovered && root.kind == "close" : IconWinClose {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 8px;
+        stroke-w: 1.6px;
+        tint: root.glyph-color;
+    }
+    if root.group-hovered && root.kind == "min" : IconWinMinimize {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 8px;
+        stroke-w: 1.6px;
+        tint: root.glyph-color;
+    }
+    if root.group-hovered && root.kind == "zoom" : IconMacZoom {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        size: 8px;
+        stroke-w: 1.6px;
+        tint: root.glyph-color;
+    }
+
+    dot-area := TouchArea {
+        clicked => {
+            TooltipState.clear();
+            root.clicked();
+        }
+    }
+}
+
+export component WindowTitleBar inherits Rectangle {
+    in property <bool> nav-compact: false;
+    in property <length> side-w: 232px;
+    in property <string> screen-title: "";
+    in property <bool> show-dirty-dot: false;
+
+    height: 38px;
+    background: AppTheme.canvas-top;
+
+    HorizontalLayout {
+        spacing: 0px;
+
+        // Sol bölüm: Kenar çubuğuyla tek parça birleşen alan
+        Rectangle {
+            width: root.side-w;
+            height: 100%;
+            background: AppTheme.sidebar;
+
+            // Sağ dikey ayraç çizgisi (Sidebar çizgisinin tam devamı)
+            Rectangle {
+                x: parent.width - self.width;
+                y: 0px;
+                width: 1phx;
+                height: parent.height;
+                background: AppTheme.line;
+            }
+
+            if ViewState.is_macos : mac-chrome := Rectangle {
+                width: 100%;
+                height: 100%;
+                background: transparent;
+
+                WindowMoveArea {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                // macOS trafik ışıkları (sol üst: Kapat, Küçült, Büyüt)
+                property <bool> traffic-hovered: mac-close.hovered || mac-min.hovered || mac-zoom.hovered;
+                HorizontalLayout {
+                    x: root.nav-compact ? 8px : 14px;
+                    y: (parent.height - 13px) / 2;
+                    width: 55px;
+                    height: 13px;
+                    spacing: 8px;
+                    cross-axis-alignment: center;
+
+                    mac-close := MacTrafficDot {
+                        kind: "close";
+                        label: "Kapat";
+                        fill-color: #FF5F57;
+                        pressed-color: #D94840;
+                        stroke-color: #E0443E;
+                        glyph-color: #4D0000;
+                        group-hovered: mac-chrome.traffic-hovered;
+                        window-focused: ViewState.window_focused;
+                        clicked => { ViewState.window_close(); }
+                    }
+                    mac-min := MacTrafficDot {
+                        kind: "min";
+                        label: "Küçült";
+                        fill-color: #FEBC2E;
+                        pressed-color: #D89D1F;
+                        stroke-color: #DEA123;
+                        glyph-color: #7A4600;
+                        group-hovered: mac-chrome.traffic-hovered;
+                        window-focused: ViewState.window_focused;
+                        clicked => { ViewState.window_minimize(); }
+                    }
+                    mac-zoom := MacTrafficDot {
+                        kind: "zoom";
+                        label: ViewState.window_maximized ? "Önceki boyut" : "Ekranı kapla";
+                        fill-color: #28C840;
+                        pressed-color: #1FA433;
+                        stroke-color: #1AAB29;
+                        glyph-color: #00570E;
+                        group-hovered: mac-chrome.traffic-hovered;
+                        window-focused: ViewState.window_focused;
+                        clicked => { ViewState.window_toggle_maximize(); }
+                    }
+                }
+            }
+
+            if !ViewState.is_macos : WindowMoveArea {
+                width: 100%;
+                height: 100%;
+
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    double-clicked => { ViewState.window_toggle_maximize(); }
+                }
+
+                HorizontalLayout {
+                    padding-left: root.nav-compact ? 0px : AppTheme.space-16;
+                    padding-right: root.nav-compact ? 0px : AppTheme.space-12;
+                    spacing: 10px;
+                    alignment: root.nav-compact ? center : start;
+                    cross-axis-alignment: center;
+
+                    Rectangle {
+                        width: 24px;
+                        height: 24px;
+                        border-radius: 6px;
+                        background: @linear-gradient(135deg, AppTheme.brand-a 0%, AppTheme.brand-b 100%);
+                        opacity: ViewState.window_focused ? 1.0 : 0.72;
+                        Text {
+                            text: "U";
+                            width: 100%;
+                            height: 100%;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            color: AppTheme.on-accent;
+                            font-size: 13px;
+                            font-weight: 700;
+                            accessible-role: none;
+                        }
+                    }
+
+                    if !root.nav-compact : Text {
+                        text: "Uzlaştırma";
+                        color: ViewState.window_focused ? AppTheme.text : AppTheme.text-2;
+                        font-size: AppTheme.font-14;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+
+        // Orta sürükleme ve bağlamsal başlık bölgesi
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            height: 100%;
+            background: transparent;
+            clip: true;
+
+            WindowMoveArea {
+                width: 100%;
+                height: 100%;
+
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    double-clicked => { ViewState.window_toggle_maximize(); }
+                }
+
+                HorizontalLayout {
+                    padding-left: AppTheme.space-16;
+                    padding-right: AppTheme.space-16;
+                    spacing: 8px;
+                    alignment: ViewState.is_macos ? center : start;
+                    cross-axis-alignment: center;
+
+                    if root.show-dirty-dot : Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 3.5px;
+                        background: AppTheme.accent;
+                    }
+
+                    Text {
+                        text: ViewState.is_macos
+                            ? (root.screen-title != "" ? "Uzlaştırma — " + root.screen-title : "Uzlaştırma")
+                            : root.screen-title;
+                        color: ViewState.window_focused ? AppTheme.text-2 : AppTheme.text-3;
+                        font-size: 13px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                        min-width: 0px;
+                        horizontal-stretch: ViewState.is_macos ? 0 : 1;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+                }
+            }
+
+            // İçerik alanı ile ince 1phx ayrım çizgisi
+            Rectangle {
+                x: 0px;
+                y: parent.height - self.height;
+                width: parent.width;
+                height: 1phx;
+                background: AppTheme.line;
+            }
+        }
+
+        // Sağ pencere düğmeleri (Windows & Linux)
+        if !ViewState.is_macos : Rectangle {
+            width: 3 * 46px;
+            height: 100%;
+            background: transparent;
+
+            HorizontalLayout {
+                spacing: 0px;
+                WinControlButton {
+                    kind: "min";
+                    label: "Küçült";
+                    window-focused: ViewState.window_focused;
+                    clicked => { ViewState.window_minimize(); }
+                }
+                WinControlButton {
+                    kind: ViewState.window_maximized ? "restore" : "max";
+                    label: ViewState.window_maximized ? "Önceki boyut" : "Ekranı kapla";
+                    window-focused: ViewState.window_focused;
+                    clicked => { ViewState.window_toggle_maximize(); }
+                }
+                WinControlButton {
+                    kind: "close";
+                    label: "Kapat";
+                    is-close: true;
+                    window-focused: ViewState.window_focused;
+                    clicked => { ViewState.window_close(); }
+                }
+            }
+
+            Rectangle {
+                x: 0px;
+                y: parent.height - self.height;
+                width: parent.width;
+                height: 1phx;
+                background: AppTheme.line;
+            }
+        }
+    }
+}

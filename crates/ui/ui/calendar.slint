@@ -1,0 +1,394 @@
+import { Date } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+import { Field, ActionButton } from "controls.slint";
+import { AppInput, FocusRing } from "inputs.slint";
+
+// Gün, ay ve yıl hücresi aynı görünür: seçili olan dolu, bugün çerçeveli, klavye imleci halkalı.
+component CalendarCell inherits Rectangle {
+    in property <string> text;
+    in property <string> label: root.text;
+    in property <bool> chosen;
+    in property <bool> today;
+    in property <bool> cursor;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.chosen ? "Seçili" : root.today ? "Bugün" : "";
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        x: AppTheme.space-4 / 2;
+        y: AppTheme.space-4 / 2;
+        width: parent.width - AppTheme.space-4;
+        height: parent.height - AppTheme.space-4;
+        border-radius: AppTheme.radius-8;
+        border-width: root.today && !root.chosen ? 1px : 0px;
+        border-color: AppTheme.accent;
+        background: root.chosen ? AppTheme.accent : cell-touch.has-hover ? AppTheme.hover : transparent;
+        Text {
+            text: root.text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: root.chosen ? AppTheme.on-accent : root.today ? AppTheme.accent-text : AppTheme.text;
+            font-size: AppTheme.font-14;
+            font-weight: root.chosen || root.today ? 600 : 400;
+            accessible-role: none;
+        }
+        if root.cursor : FocusRing { radius: AppTheme.radius-4; }
+    }
+    cell-touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+enum CalendarView { days, months, years }
+
+component CalendarPopup inherits PopupWindow {
+    in property <string> title;
+    in property <Date> today-date;
+    // Kutudaki tarih; kutu boşsa hiçbir gün dolu gösterilmez.
+    in property <Date> chosen-date;
+    in property <bool> has-chosen;
+    in-out property <int> view-day;
+    in-out property <int> view-month;
+    in-out property <int> view-year;
+    // Etiketin üstü, kutunun altı ve pencere sınırları.
+    in property <length> anchor-x;
+    in property <length> anchor-top;
+    in property <length> anchor-bottom;
+    in property <length> anchor-width;
+    in property <length> viewport-width;
+    in property <length> viewport-height;
+    callback accepted(date: Date);
+    callback finished();
+
+    property <CalendarView> view: CalendarView.days;
+    property <bool> by-key;
+    property <[string]> month-names: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    property <[string]> weekday-names: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+    property <int> first-year: 1900;
+    property <int> last-year: 2199;
+    property <int> page-start: floor(root.view-year / 20) * 20;
+    property <int> month-days: root.days-in(root.view-month, root.view-year);
+    property <int> monday-offset: root.weekday(1);
+    property <int> day-rows: ceil((root.monday-offset + root.month-days) / 7);
+
+    property <length> cell-w: AppTheme.input-height;
+    property <length> cell-h: AppTheme.icon-34;
+    property <length> grid-w: 7 * root.cell-w;
+    property <length> frame-h: 2 * AppTheme.space-12 + AppTheme.icon-34 + AppTheme.space-8;
+    property <length> tallest: root.frame-h + AppTheme.label-height + 6 * root.cell-h;
+
+    // Yön en uzun aya göre seçilir; ay değişince pencere yer değiştirmez, yalnız boyu değişir.
+    property <length> gap: AppTheme.space-4;
+    property <bool> fits-below: root.anchor-bottom + root.gap + root.tallest <= root.viewport-height - root.gap;
+    property <bool> fits-above: root.anchor-top - root.gap - root.tallest >= root.gap;
+    property <bool> beside: !root.fits-below && !root.fits-above;
+    property <bool> fits-right: root.anchor-x + root.anchor-width + root.gap + root.width <= root.viewport-width - root.gap;
+    x: clamp(!root.beside ? root.anchor-x : root.fits-right ? root.anchor-x + root.anchor-width + root.gap : root.anchor-x - root.width - root.gap,
+        root.gap, max(root.gap, root.viewport-width - root.width - root.gap)) - root.anchor-x;
+    y: (root.fits-below ? root.anchor-bottom + root.gap
+        : root.fits-above ? root.anchor-top - root.gap - root.height
+        : max(root.gap, root.viewport-height - root.height - root.gap)) - root.anchor-top;
+    width: root.grid-w + 2 * AppTheme.space-12;
+    height: root.view == CalendarView.days ? root.frame-h + AppTheme.label-height + root.day-rows * root.cell-h
+        : root.frame-h + (root.view == CalendarView.months ? 4 : 5) * AppTheme.icon-40;
+    close-policy: close-on-click-outside;
+    forward-focus: popup-keys;
+
+    pure function days-in(month: int, year: int) -> int {
+        if month == 2 {
+            return (mod(year, 4) == 0 && mod(year, 100) != 0) || mod(year, 400) == 0 ? 29 : 28;
+        }
+        return month == 4 || month == 6 || month == 9 || month == 11 ? 30 : 31;
+    }
+
+    // Görünen ayın bir gününün haftadaki yeri; 0 pazartesidir (Sakamoto yöntemi).
+    pure function weekday(day: int) -> int {
+        let y = root.view-month < 3 ? root.view-year - 1 : root.view-year;
+        let shifts = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
+        return mod(y + floor(y / 4) - floor(y / 100) + floor(y / 400) + shifts[root.view-month - 1] + day + 6, 7);
+    }
+
+    function show-month(month-index: int, day: int) {
+        let index = clamp(month-index, root.first-year * 12, root.last-year * 12 + 11);
+        root.view-year = floor(index / 12);
+        root.view-month = mod(index, 12) + 1;
+        root.view-day = clamp(day, 1, root.days-in(root.view-month, root.view-year));
+    }
+
+    function shift-month(delta: int) {
+        root.show-month(root.view-year * 12 + root.view-month - 1 + delta, root.view-day);
+    }
+
+    // En çok bir hafta kaydırır.
+    function shift-day(delta: int) {
+        let next = root.view-day + delta;
+        let index = root.view-year * 12 + root.view-month - 1;
+        if next < 1 && index > root.first-year * 12 {
+            let previous-days = root.days-in(root.view-month == 1 ? 12 : root.view-month - 1, root.view-year);
+            root.show-month(index - 1, previous-days + next);
+        } else if next > root.month-days && index < root.last-year * 12 + 11 {
+            root.show-month(index + 1, next - root.month-days);
+        } else {
+            root.view-day = clamp(next, 1, root.month-days);
+        }
+    }
+
+    function open-view(view: CalendarView) {
+        root.view = view;
+        popup-keys.focus();
+    }
+
+    function choose(date: Date) {
+        root.accepted(date);
+        root.finished();
+        root.close();
+    }
+
+    function step(delta: int) {
+        root.shift-month(root.view == CalendarView.days ? delta : root.view == CalendarView.months ? 12 * delta : 240 * delta);
+    }
+
+    function handle-key(event: KeyEvent) -> EventResult {
+        let days = root.view == CalendarView.days;
+        let months = root.view == CalendarView.months;
+        let sideways = event.text == Key.LeftArrow ? -1 : event.text == Key.RightArrow ? 1 : 0;
+        let vertical = event.text == Key.UpArrow ? -1 : event.text == Key.DownArrow ? 1 : 0;
+        let page = event.text == Key.PageUp ? -1 : event.text == Key.PageDown ? 1 : 0;
+        if event.text == Key.Escape {
+            root.finished();
+            root.close();
+            return accept;
+        }
+        if event.text == Key.Return || event.text == Key.Space {
+            if days {
+                root.choose({ day: root.view-day, month: root.view-month, year: root.view-year });
+            } else {
+                root.open-view(months ? CalendarView.days : CalendarView.months);
+            }
+            return accept;
+        }
+        if sideways != 0 || vertical != 0 {
+            if days {
+                root.shift-day(sideways + 7 * vertical);
+            } else {
+                root.shift-month(months ? sideways + 3 * vertical : 12 * sideways + 48 * vertical);
+            }
+        } else if page != 0 {
+            root.step(event.modifiers.shift && days ? 12 * page : page);
+        } else if event.text == Key.Home {
+            if days { root.shift-day(-root.weekday(root.view-day)); }
+            else { root.shift-month(months ? 1 - root.view-month : 12 * (root.page-start - root.view-year)); }
+        } else if event.text == Key.End {
+            if days { root.shift-day(6 - root.weekday(root.view-day)); }
+            else { root.shift-month(months ? 12 - root.view-month : 12 * (root.page-start + 19 - root.view-year)); }
+        } else {
+            return reject;
+        }
+        root.by-key = true;
+        return accept;
+    }
+
+    popup-keys := FocusScope {
+        accessible-role: groupbox;
+        accessible-label: root.title + ": " + root.view-day + " " + root.month-names[root.view-month - 1] + " " + root.view-year
+            + ", " + root.weekday-names[root.weekday(root.view-day)];
+        accessible-live-region: polite;
+        key-pressed(event) => { root.handle-key(event) }
+
+        Rectangle {
+            background: AppTheme.surface;
+            border-radius: AppTheme.radius-12;
+            border-width: 1px;
+            border-color: AppTheme.line-strong;
+            // Boşluğa tıklamak arkadaki alana geçmesin.
+            TouchArea { }
+
+            VerticalLayout {
+                padding: AppTheme.space-12;
+                spacing: AppTheme.space-8;
+                HorizontalLayout {
+                    spacing: AppTheme.space-4;
+                    alignment: space-between;
+                    if root.view != CalendarView.years : ActionButton {
+                        property <string> shown: (root.view == CalendarView.days ? root.month-names[root.view-month - 1] + " " : "") + root.view-year;
+                        label: self.shown;
+                        icon: "chevron-down";
+                        a11y: self.shown + (root.view == CalendarView.days ? ", ay seç" : ", yıl seç");
+                        subtle: true;
+                        compact: true;
+                        clicked => { root.open-view(root.view == CalendarView.days ? CalendarView.months : CalendarView.years); }
+                    }
+                    if root.view == CalendarView.years : Text {
+                        text: " " + root.page-start + " – " + (root.page-start + 19);
+                        vertical-alignment: center;
+                        color: AppTheme.text;
+                        font-size: AppTheme.font-14;
+                        font-weight: 600;
+                    }
+                    HorizontalLayout {
+                        spacing: AppTheme.space-4;
+                        ActionButton {
+                            label: "Bugün";
+                            subtle: true;
+                            compact: true;
+                            clicked => { root.choose(root.today-date); }
+                        }
+                        ActionButton {
+                            icon: "chevron-left";
+                            a11y: root.view == CalendarView.days ? "Önceki ay" : root.view == CalendarView.months ? "Önceki yıl" : "Önceki yıllar";
+                            subtle: true;
+                            compact: true;
+                            clicked => { root.step(-1); }
+                        }
+                        ActionButton {
+                            icon: "chevron-right";
+                            a11y: root.view == CalendarView.days ? "Sonraki ay" : root.view == CalendarView.months ? "Sonraki yıl" : "Sonraki yıllar";
+                            subtle: true;
+                            compact: true;
+                            clicked => { root.step(1); }
+                        }
+                    }
+                }
+                if root.view == CalendarView.days : Rectangle {
+                    for name[i] in root.weekday-names : Text {
+                        x: i * root.cell-w;
+                        y: 0px;
+                        width: root.cell-w;
+                        height: AppTheme.label-height;
+                        text: name;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        color: AppTheme.text-3;
+                        font-size: AppTheme.font-12;
+                        accessible-role: none;
+                    }
+                    for i in root.month-days : CalendarCell {
+                        property <int> day: i + 1;
+                        x: mod(i + root.monday-offset, 7) * root.cell-w;
+                        y: AppTheme.label-height + floor((i + root.monday-offset) / 7) * root.cell-h;
+                        width: root.cell-w;
+                        height: root.cell-h;
+                        text: self.day;
+                        label: self.day + " " + root.month-names[root.view-month - 1] + " " + root.view-year;
+                        chosen: root.has-chosen && root.chosen-date == { day: self.day, month: root.view-month, year: root.view-year };
+                        today: root.today-date == { day: self.day, month: root.view-month, year: root.view-year };
+                        cursor: root.by-key && self.day == root.view-day;
+                        clicked => { root.choose({ day: self.day, month: root.view-month, year: root.view-year }); }
+                    }
+                }
+                if root.view == CalendarView.months : Rectangle {
+                    for name[i] in root.month-names : CalendarCell {
+                        x: mod(i, 3) * self.width;
+                        y: floor(i / 3) * self.height;
+                        width: root.grid-w / 3;
+                        height: AppTheme.icon-40;
+                        text: name;
+                        label: name + " " + root.view-year;
+                        chosen: root.has-chosen && root.chosen-date.month == i + 1 && root.chosen-date.year == root.view-year;
+                        today: root.today-date.month == i + 1 && root.today-date.year == root.view-year;
+                        cursor: root.by-key && root.view-month == i + 1;
+                        clicked => {
+                            root.shift-month(i + 1 - root.view-month);
+                            root.open-view(CalendarView.days);
+                        }
+                    }
+                }
+                if root.view == CalendarView.years : Rectangle {
+                    for i in 20 : CalendarCell {
+                        property <int> year: root.page-start + i;
+                        x: mod(i, 4) * self.width;
+                        y: floor(i / 4) * self.height;
+                        width: root.grid-w / 4;
+                        height: AppTheme.icon-40;
+                        text: self.year;
+                        chosen: root.has-chosen && root.chosen-date.year == self.year;
+                        today: root.today-date.year == self.year;
+                        cursor: root.by-key && root.view-year == self.year;
+                        clicked => {
+                            root.shift-month(12 * (self.year - root.view-year));
+                            root.open-view(CalendarView.months);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Metin kutusu ile takvim düğmesi. Seçilen gün kutuya gg.aa.yyyy olarak yazılır.
+export component DateField inherits Field {
+    in property <string> placeholder;
+    in-out property <string> value;
+    in property <Date> picker-date: { day: 1, month: 1, year: 2026 };
+    in property <Date> today-date: { day: 1, month: 1, year: 2026 };
+    in property <length> viewport-width: 1400px;
+    in property <length> viewport-height: 900px;
+    callback edited(string);
+    pref-w: 170px;
+    property <int> view-day: 1;
+    property <int> view-month: 1;
+    property <int> view-year: 2026;
+    property <bool> return-focus;
+    property <bool> calendar-open: calendar-popup.is-open;
+
+    // Takvim kapanırken Slint odağı düğmeye verir; tarih seçilince veya Esc'te kutuya taşınır.
+    // Dışarı tıklanınca odak, tıklanan yerde kalır.
+    changed calendar-open => {
+        if !root.calendar-open && root.return-focus {
+            root.return-focus = false;
+            date-input.focus();
+        }
+    }
+
+    function open-calendar() {
+        root.view-day = max(1, root.picker-date.day);
+        root.view-month = clamp(root.picker-date.month, 1, 12);
+        root.view-year = clamp(root.picker-date.year, 1900, 2199);
+        root.return-focus = false;
+        calendar-popup.show();
+    }
+
+    date-row := Rectangle {
+        height: AppTheme.input-height;
+        date-box := HorizontalLayout {
+            x: 0px;
+            width: min(parent.width, AppTheme.date-max);
+            spacing: AppTheme.space-8;
+            date-input := AppInput {
+                label: root.label;
+                error: root.error;
+                masked: true;
+                text <=> root.value;
+                placeholder-text: root.placeholder;
+                edited(text) => { root.edited(text); }
+            }
+            ActionButton {
+                width: AppTheme.input-height;
+                h: AppTheme.input-height;
+                icon: "calendar";
+                a11y: "Tarih seç";
+                clicked => { root.open-calendar(); }
+            }
+        }
+    }
+    calendar-popup := CalendarPopup {
+        title: root.label;
+        today-date: root.today-date;
+        chosen-date: root.picker-date;
+        has-chosen: root.value != "";
+        view-day <=> root.view-day;
+        view-month <=> root.view-month;
+        view-year <=> root.view-year;
+        anchor-x: root.absolute-position.x;
+        anchor-top: root.absolute-position.y;
+        anchor-bottom: date-row.absolute-position.y + date-row.height;
+        anchor-width: date-box.width;
+        viewport-width: root.viewport-width;
+        viewport-height: root.viewport-height;
+        finished => { root.return-focus = true; }
+        accepted(date) => {
+            root.value = (date.day < 10 ? "0" : "") + date.day + "." + (date.month < 10 ? "0" : "") + date.month + "." + date.year;
+            // Yazılmış gibi denetlenir; takvimin açılacağı tarih de böyle yenilenir.
+            root.edited(root.value);
+        }
+    }
+}

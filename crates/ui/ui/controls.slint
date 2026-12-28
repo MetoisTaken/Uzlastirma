@@ -1,0 +1,644 @@
+import { AppInput, AppTextArea, AppCombo, AppSearchCombo, FocusArea } from "inputs.slint";
+import { AppTheme, DocRow, AgencyOptionRow } from "theme.slint";
+import { AppIcon, IconCheck, IconChevronRight } from "icons.slint";
+import { TooltipState, TipTrigger } from "tooltip.slint";
+
+export component ActionButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon: "";
+    in property <string> a11y: "";
+    in property <string> shortcut: "";
+    in property <string> tip: "";
+    in property <bool> show-tip: true;
+    in property <bool> primary: false;
+    in property <bool> danger: false;
+    in property <bool> back: false;
+    in property <bool> subtle: false;
+    in property <bool> compact: false;
+    in property <bool> enabled: true;
+    callback clicked();
+    in property <length> h: root.compact ? AppTheme.icon-34 : AppTheme.icon-40;
+    in property <length> pad: AppTheme.space-12;
+    in property <bool> has-label: root.label != "";
+    in property <bool> has-icon: root.icon != "";
+    property <length> label-w: root.has-label ? label-text.preferred-width : 0px;
+    // Yerleşim düğmeyi genişletirse simge ve yazı ortada kalır.
+    property <length> content-x: max(root.pad, (root.width - root.label-w - (root.has-icon ? AppTheme.space-24 : 0px)) / 2);
+    height: root.h;
+    min-width: root.has-label ? root.label-w + 2 * root.pad + (root.has-icon ? AppTheme.space-24 : 0px) : root.h;
+    preferred-width: root.min-width;
+    horizontal-stretch: 0;
+    border-radius: AppTheme.radius-8;
+    border-width: 1px;
+    background: !root.enabled ? AppTheme.disabled-bg :
+        root.danger && root.subtle && !root.primary ? (button-area.pressed || button-area.has-hover ? AppTheme.danger-bg : transparent) :
+        root.danger && !root.primary ? (button-area.pressed || button-area.has-hover ? AppTheme.danger-bg : AppTheme.surface) :
+        root.danger ? (button-area.pressed ? AppTheme.danger-fill-pressed : button-area.has-hover ? AppTheme.danger-fill-hover : AppTheme.danger-fill) :
+        root.primary ? (button-area.pressed ? AppTheme.accent-pressed : button-area.has-hover ? AppTheme.accent-hover : AppTheme.accent) :
+        root.back ? (button-area.pressed ? AppTheme.accent-soft-hover : button-area.has-hover ? AppTheme.accent-soft-hover : AppTheme.accent-soft) :
+        root.subtle ? (button-area.pressed ? AppTheme.pressed : button-area.has-hover ? AppTheme.hover : transparent) :
+        (button-area.pressed ? AppTheme.pressed : button-area.has-hover ? AppTheme.hover : AppTheme.surface);
+    border-color: !root.enabled ? AppTheme.line :
+        root.danger && root.subtle && !root.primary ? transparent :
+        root.danger ? (root.primary ? AppTheme.danger-fill : AppTheme.danger-line) :
+        root.primary ? AppTheme.accent :
+        root.back ? AppTheme.accent-line :
+        root.subtle ? transparent : AppTheme.line;
+    accessible-role: button;
+    accessible-label: root.a11y != "" ? root.a11y : (root.label == "" ? root.icon : root.label);
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { button-area.focus(); root.clicked(); } }
+    animate background { duration: 110ms; easing: ease-out; enabled: AppTheme.motion; }
+    animate border-color { duration: 110ms; easing: ease-out; enabled: AppTheme.motion; }
+    property <brush> fg: !root.enabled ? AppTheme.disabled-text :
+        root.danger && root.primary ? AppTheme.on-danger :
+        root.primary ? AppTheme.on-accent :
+        root.danger ? AppTheme.danger-text :
+        root.back ? AppTheme.accent-text :
+        root.subtle ? AppTheme.text-2 : AppTheme.text;
+    if root.has-icon : AppIcon {
+        x: root.has-label ? root.content-x : (root.width - 18px) / 2;
+        y: (root.height - 18px) / 2;
+        name: root.icon;
+        size: 18px;
+        tint: root.fg;
+    }
+    label-text := Text {
+        visible: root.has-label;
+        x: root.content-x + (root.has-icon ? AppTheme.space-24 : 0px);
+        y: 0;
+        width: root.label-w;
+        height: root.height;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        text: root.label;
+        color: root.fg;
+        font-size: AppTheme.font-14;
+        font-weight: 600;
+    }
+    property <string> base-tip: root.tip != "" ? root.tip : (root.label != "" ? root.label : root.a11y);
+    property <string> effective-tip: root.tip != ""
+        ? root.tip
+        : (root.label == ""
+            ? (root.base-tip != "" ? (root.shortcut != "" ? root.base-tip + " (" + root.shortcut + ")" : root.base-tip) : "")
+            : (root.shortcut != "" ? root.label + " (" + root.shortcut + ")" : ""));
+    button-area := FocusArea {
+        radius: AppTheme.radius-8;
+        enabled: root.enabled;
+        clicked => { TooltipState.clear(); root.clicked(); }
+    }
+    TipTrigger {
+        text: root.enabled && root.show-tip ? root.effective-tip : "";
+        hovered: button-area.has-hover && !button-area.pressed;
+        focused: button-area.focused-by-key;
+        anchor-x: root.absolute-position.x;
+        anchor-y: root.absolute-position.y;
+        anchor-w: root.width;
+        anchor-h: root.height;
+    }
+    out property <bool> is-focused: button-area.has-focus;
+    // Tab'ı kendisi dağıtan pencereler için: odak klavyeden gelmiş sayılır.
+    public function focus-by-key() { button-area.focus-by-key(); }
+    public function focus-quietly() { button-area.focus(); }
+}
+
+export component Card inherits Rectangle {
+    vertical-stretch: 0;
+    background: AppTheme.surface;
+    border-radius: AppTheme.radius-12;
+    border-width: 1px;
+    border-color: AppTheme.line;
+}
+
+export component Muted inherits Text {
+    vertical-stretch: 0;
+    color: AppTheme.text-2;
+    font-size: AppTheme.font-14;
+    wrap: word-wrap;
+}
+
+export component HintLine inherits Text {
+    in property <string> hint: "";
+    vertical-stretch: 0;
+    text: root.hint;
+    color: AppTheme.text-3;
+    font-size: AppTheme.font-14;
+    wrap: word-wrap;
+}
+
+export component LabelText inherits Text {
+    min-height: AppTheme.label-height;
+    vertical-stretch: 0;
+    vertical-alignment: center;
+    color: AppTheme.text-2;
+    font-size: AppTheme.font-14;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+export component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> error;
+    in property <string> hint;
+    in property <length> pref-w: 150px;
+    // Hiç hata veya ipucu vermeyen alanlarda false: boş mesaj satırı yer tutmaz.
+    in property <bool> reserve-message: true;
+    in property <bool> required: false;
+    in property <bool> read-only: false;
+    preferred-width: root.pref-w;
+    spacing: AppTheme.space-4;
+    vertical-stretch: 0;
+
+    LabelText { text: root.required ? root.label + " *" : root.label; }
+    @children
+    if root.reserve-message || root.error != "" || root.hint != "" : Text {
+        min-height: AppTheme.field-message-height;
+        vertical-stretch: 0;
+        font-size: AppTheme.font-12;
+        color: root.error == "" ? AppTheme.text-3 : AppTheme.danger;
+        text: root.error == "" ? root.hint : root.error;
+        wrap: word-wrap;
+        vertical-alignment: top;
+    }
+}
+
+// Alan satırları: sütunlar eşit, satır arası her yerde aynı. Bütün alanları gizlenebilen satır
+// `if` ile hiç oluşturulmamalı: boş FlexboxLayout, içinde olduğu kartı en dar hâline indirir.
+export component FieldRow inherits FlexboxLayout {
+    spacing-horizontal: AppTheme.space-16;
+    spacing-vertical: AppTheme.space-8;
+    alignment: stretch;
+    cross-axis-alignment: start;
+    flex-wrap: wrap;
+}
+
+// Eksik sütunun yerini tutar; alttaki satır üstteki satırla aynı hizada kalır.
+export component FieldGap inherits Rectangle {
+    horizontal-stretch: 1;
+    height: 0px;
+}
+
+export component TextField inherits Field {
+    in property <string> placeholder;
+    in property <bool> masked;
+    in property <length> box-max: AppTheme.content-max;
+    in-out property <string> value;
+    callback edited(string);
+    forward-focus: edit;
+
+    // Sütun genişler, kutu box-max değerinde kalır; satırların sütunları böylece kaymaz.
+    Rectangle {
+        height: AppTheme.input-height;
+        edit := AppInput {
+            x: 0px;
+            width: min(parent.width, root.box-max);
+            label: root.label;
+            error: root.error;
+            masked: root.masked;
+            read-only: root.read_only;
+            text <=> root.value;
+            placeholder-text: root.placeholder;
+            edited(value) => { root.edited(value); }
+        }
+    }
+}
+
+export component AreaField inherits Field {
+    in property <string> placeholder;
+    in property <length> area-height: 2 * AppTheme.input-height;
+    in-out property <string> value;
+    callback edited(string);
+
+    AppTextArea {
+        control-height: root.area-height;
+        label: root.label;
+        error: root.error;
+        read-only: root.read_only;
+        text <=> root.value;
+        placeholder-text: root.placeholder;
+        edited(value) => { root.edited(value); }
+    }
+}
+
+export component ComboField inherits Field {
+    in property <[string]> options;
+    in property <bool> two-column-popup: false;
+    in-out property <int> current: -1;
+    callback selected(string);
+
+    AppCombo {
+        label: root.label;
+        error: root.error;
+        read-only: root.read_only;
+        model: root.options;
+        two-column-popup: root.two-column-popup;
+        current-index <=> root.current;
+        selected(value) => { root.selected(value); }
+    }
+}
+
+export component SearchComboField inherits Field {
+    in property <[AgencyOptionRow]> suggestions;
+    in property <string> placeholder: "Adli kurum seçin";
+    in property <string> search-placeholder: "İl, ilçe veya adliye ara…";
+    in property <string> footer-text: "";
+    in property <length> viewport-width: 1200px;
+    in property <length> viewport-height: 0px;
+    in-out property <string> value;
+    callback query-changed(string);
+    callback selected(string);
+
+    AppSearchCombo {
+        label: root.label;
+        error: root.error;
+        read-only: root.read_only;
+        suggestions: root.suggestions;
+        placeholder: root.placeholder;
+        search-placeholder: root.search-placeholder;
+        footer-text: root.footer-text;
+        viewport-width: root.viewport-width;
+        viewport-height: root.viewport-height;
+        value <=> root.value;
+        query-changed(query) => { root.query-changed(query); }
+        selected(value) => { root.selected(value); }
+    }
+}
+
+// Small coloured pill (status, deadline, badges).
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <brush> bg: AppTheme.surface-2;
+    in property <brush> fg: AppTheme.text-2;
+    in property <string> icon: "";
+    height: 24px;
+    border-radius: AppTheme.radius-12;
+    background: root.bg;
+    visible: root.text != "";
+    property <length> label-w: chip-text.preferred-width;
+    width: root.icon != "" ? 10px + 14px + 5px + root.label-w + 10px : root.label-w + 20px;
+    if root.icon != "" : AppIcon {
+        x: 10px;
+        y: 5px;
+        name: root.icon;
+        size: 14px;
+        tint: root.fg;
+    }
+    chip-text := Text {
+        x: root.icon != "" ? 29px : 10px;
+        y: 0;
+        width: root.label-w;
+        height: root.height;
+        vertical-alignment: center;
+        text: root.text;
+        color: root.fg;
+        font-size: AppTheme.font-12;
+        font-weight: 600;
+    }
+}
+
+
+export component IconTile inherits Rectangle {
+    in property <string> icon;
+    in property <length> box: AppTheme.icon-40;
+    in property <length> glyph: root.box < AppTheme.icon-40 ? 18px : 20px;
+    in property <length> radius: AppTheme.radius-8;
+    in property <brush> bg: AppTheme.accent-soft;
+    in property <brush> tint: AppTheme.accent-text;
+    width: root.box;
+    height: root.box;
+    border-radius: root.radius;
+    background: root.bg;
+    AppIcon {
+        x: (root.box - root.glyph) / 2;
+        y: (root.box - root.glyph) / 2;
+        name: root.icon;
+        size: root.glyph;
+        tint: root.tint;
+    }
+}
+
+export component NavItem inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <string> shortcut: "";
+    in property <bool> current: false;
+    in property <bool> compact: false;
+    in property <bool> enabled: true;
+    in property <bool> has-menu: false;
+    in property <bool> popup-open: false;
+    callback clicked();
+    height: AppTheme.icon-40;
+    horizontal-stretch: 1;
+    border-radius: AppTheme.radius-8;
+    border-width: 1px;
+    border-color: root.current ? AppTheme.accent-line : transparent;
+    background: !root.enabled ? transparent : root.current ? AppTheme.accent-soft : (nav-area.has-hover ? AppTheme.hover : transparent);
+    animate background { duration: 120ms; easing: ease-out; enabled: AppTheme.motion; }
+    animate border-color { duration: 120ms; easing: ease-out; enabled: AppTheme.motion; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.current ? "Seçili bölüm" : "";
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { nav-area.focus(); TooltipState.clear(); root.clicked(); } }
+    property <string> effective-tip:
+        root.compact
+            ? (root.shortcut != "" ? root.label + " (" + root.shortcut + ")" : root.label)
+            : (root.shortcut != "" ? root.label + " (" + root.shortcut + ")" : "");
+    Rectangle {
+        visible: root.current && !root.compact;
+        x: 0;
+        y: 10px;
+        width: 3px;
+        height: root.height - 20px;
+        border-radius: AppTheme.radius-4;
+        background: AppTheme.accent;
+    }
+    AppIcon {
+        x: root.compact ? (root.width - 18px) / 2 : AppTheme.space-8;
+        y: (root.height - 18px) / 2;
+        name: root.icon;
+        size: 18px;
+        tint: root.current ? AppTheme.accent-text : AppTheme.text-2;
+    }
+    if !root.compact : Text {
+        x: AppTheme.space-8 + 18px + AppTheme.space-12;
+        y: 0;
+        width: root.width - self.x - (root.has-menu ? AppTheme.space-24 : AppTheme.space-8);
+        height: root.height;
+        vertical-alignment: center;
+        text: root.label;
+        color: !root.enabled ? AppTheme.disabled-text : root.current ? AppTheme.text : AppTheme.text-2;
+        font-size: AppTheme.font-14;
+        font-weight: root.current ? 600 : 400;
+        overflow: elide;
+    }
+    if !root.compact && root.has-menu : IconChevronRight {
+        x: root.width - AppTheme.space-8 - 14px;
+        y: (root.height - 14px) / 2;
+        size: 14px;
+        tint: AppTheme.text-3;
+    }
+    nav-area := FocusArea {
+        radius: AppTheme.radius-8;
+        enabled: root.enabled;
+        popup-open: root.popup-open;
+        clicked => { TooltipState.clear(); root.clicked(); }
+    }
+    TipTrigger {
+        text: root.enabled && !root.popup-open ? root.effective-tip : "";
+        hovered: nav-area.has-hover && !nav-area.pressed;
+        focused: nav-area.focused-by-key;
+        anchor-x: root.absolute-position.x;
+        anchor-y: root.absolute-position.y;
+        anchor-w: root.width;
+        anchor-h: root.height;
+    }
+}
+
+export component StepTab inherits Rectangle {
+    in property <string> label;
+    in property <string> a11y: "";
+    in property <string> shortcut: "";
+    in property <string> badge: "";
+    in property <bool> has-check: false;
+    in property <bool> current: false;
+    in property <bool> compact: false;
+    callback clicked();
+    height: AppTheme.icon-34;
+    border-radius: AppTheme.radius-8;
+    border-width: 1px;
+    border-color: root.current ? AppTheme.accent-line : transparent;
+    background: root.current ? AppTheme.accent-soft : (step-area.has-hover ? AppTheme.hover : transparent);
+    animate background { duration: 120ms; easing: ease-out; enabled: AppTheme.motion; }
+    animate border-color { duration: 120ms; easing: ease-out; enabled: AppTheme.motion; }
+    property <string> full-name: root.a11y != "" ? root.a11y : root.label;
+    accessible-role: button;
+    accessible-label: root.full-name;
+    accessible-description: root.current ? "Seçili sekme" : (root.badge != "" ? root.badge + " kayıt" : (root.has-check ? "Belge var" : ""));
+    accessible-action-default => { step-area.focus(); TooltipState.clear(); root.clicked(); }
+    property <length> pad-h: root.compact ? AppTheme.space-8 : AppTheme.space-12;
+    // Genişlik kalın yazıya göre ölçülür; seçilince komşu sekmeler kaymaz.
+    property <length> label-w: measure-label.preferred-width;
+    property <bool> has-badge: root.badge != "";
+    property <length> badge-w: root.has-badge ? max(20px, measure-badge.preferred-width + AppTheme.space-8) : (root.has-check ? 14px : 0px);
+    property <length> badge-gap: (root.has-badge || root.has-check) ? AppTheme.space-8 : 0px;
+    width: root.pad-h + root.label-w + root.badge-gap + root.badge-w + root.pad-h;
+
+    measure-label := Text {
+        visible: false;
+        text: root.label;
+        font-size: AppTheme.font-14;
+        font-weight: 600;
+        wrap: no-wrap;
+        accessible-role: none;
+    }
+    measure-badge := Text {
+        visible: false;
+        text: root.badge;
+        font-size: AppTheme.font-12;
+        font-weight: 700;
+        wrap: no-wrap;
+        accessible-role: none;
+    }
+    Text {
+        x: root.pad-h;
+        y: 0px;
+        width: root.label-w;
+        height: root.height;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        text: root.label;
+        color: root.current ? AppTheme.text : AppTheme.text-2;
+        font-size: AppTheme.font-14;
+        font-weight: root.current ? 600 : 400;
+        wrap: no-wrap;
+        accessible-role: none;
+    }
+    if root.has-badge : Rectangle {
+        x: root.pad-h + root.label-w + root.badge-gap;
+        y: (root.height - self.height) / 2;
+        width: root.badge-w;
+        height: 20px;
+        border-radius: AppTheme.radius-8;
+        background: root.current ? AppTheme.accent : AppTheme.surface-3;
+        animate background { duration: 120ms; easing: ease-out; enabled: AppTheme.motion; }
+        badge-text := Text {
+            text: root.badge;
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            color: root.current ? AppTheme.on-accent : AppTheme.text-2;
+            font-size: AppTheme.font-12;
+            font-weight: 700;
+            accessible-role: none;
+        }
+    }
+    if !root.has-badge && root.has-check : IconCheck {
+        x: root.pad-h + root.label-w + root.badge-gap;
+        y: (root.height - self.size) / 2;
+        size: 14px;
+        tint: root.current ? AppTheme.accent-text : AppTheme.success-text;
+    }
+    step-area := FocusArea {
+        radius: AppTheme.radius-8;
+        clicked => { TooltipState.clear(); root.clicked(); }
+    }
+    TipTrigger {
+        text: root.shortcut != "" ? root.full-name + " (" + root.shortcut + ")" : (root.compact ? root.full-name : "");
+        hovered: step-area.has-hover && !step-area.pressed;
+        focused: step-area.focused-by-key;
+        anchor-x: root.absolute-position.x;
+        anchor-y: root.absolute-position.y;
+        anchor-w: root.width;
+        anchor-h: root.height;
+    }
+}
+
+export component DocHistoryItem inherits Rectangle {
+    in property <DocRow> doc_row;
+    // Aynı türden birden çok belge olabilir; dosya adı düğmeleri ayırır.
+    property <string> doc-name: root.doc_row.display_name + " · " + root.doc_row.file_name;
+    in property <bool> compact: false;
+    property <bool> dense: root.compact || root.width < 520px;
+    callback open_docx();
+    callback open_pdf();
+    height: root.dense ? compact-body.preferred-height : 64px;
+    border-radius: AppTheme.radius-8;
+    border-width: 1px;
+    border-color: AppTheme.line;
+    background: AppTheme.surface-2;
+
+    compact-body := VerticalLayout {
+        visible: root.dense;
+        padding: AppTheme.space-12;
+        spacing: AppTheme.space-8;
+        HorizontalLayout {
+            spacing: AppTheme.space-12;
+            cross-axis-alignment: center;
+            IconTile {
+                icon: "file-check";
+                box: AppTheme.icon-34;
+                bg: AppTheme.accent-soft;
+                tint: root.doc_row.has_pdf ? AppTheme.accent-text : AppTheme.text-2;
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: AppTheme.space-4;
+                Text {
+                    text: root.doc_row.display_name;
+                    color: AppTheme.text;
+                    font-size: AppTheme.font-14;
+                    font-weight: 600;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.doc_row.file_name;
+                    color: AppTheme.text-3;
+                    font-size: AppTheme.font-12;
+                    overflow: elide;
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: AppTheme.space-8;
+            cross-axis-alignment: center;
+            Text {
+                text: root.doc_row.created_text;
+                color: AppTheme.text-3;
+                font-size: AppTheme.font-12;
+                horizontal-stretch: 1;
+                wrap: word-wrap; // dar sütunda saat kesilmez, alt satıra iner
+                vertical-alignment: center;
+            }
+            ActionButton {
+                label: "Word";
+                a11y: root.doc-name + " — Word";
+                icon: "file";
+                compact: true;
+                enabled: root.doc_row.has_word;
+                clicked => { root.open_docx(); }
+            }
+            ActionButton {
+                label: "PDF";
+                a11y: root.doc-name + " — PDF";
+                icon: "file-check";
+                compact: true;
+                enabled: root.doc_row.has_pdf;
+                clicked => { root.open_pdf(); }
+            }
+        }
+    }
+
+    wide-body := HorizontalLayout {
+        visible: !root.dense;
+        x: 10px;
+        y: 0px;
+        width: parent.width - 20px;
+        height: parent.height;
+        spacing: AppTheme.space-12;
+        cross-axis-alignment: center;
+        IconTile {
+            icon: "file-check";
+            box: AppTheme.icon-34;
+            bg: AppTheme.accent-soft;
+            tint: root.doc_row.has_pdf ? AppTheme.accent-text : AppTheme.text-2;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: AppTheme.space-4;
+            alignment: center;
+            Text {
+                text: root.doc_row.display_name;
+                color: AppTheme.text;
+                font-size: AppTheme.font-14;
+                font-weight: 600;
+                overflow: elide;
+            }
+            Text {
+                text: root.doc_row.file_name;
+                color: AppTheme.text-3;
+                font-size: AppTheme.font-12;
+                overflow: elide;
+            }
+        }
+        Text {
+            text: root.doc_row.created_text;
+            color: AppTheme.text-3;
+            font-size: AppTheme.font-12;
+            vertical-alignment: center;
+        }
+        ActionButton {
+            label: "Word'ü aç";
+            a11y: root.doc-name + " — Word'ü aç";
+            icon: "file";
+            compact: true;
+            enabled: root.doc_row.has_word;
+            clicked => { root.open_docx(); }
+        }
+        ActionButton {
+            label: "PDF'yi aç";
+            a11y: root.doc-name + " — PDF'yi aç";
+            icon: "file-check";
+            compact: true;
+            enabled: root.doc_row.has_pdf;
+            clicked => { root.open_pdf(); }
+        }
+    }
+}
+
+// Thin rounded divider
+export component HLine inherits Rectangle {
+    height: 1phx;
+    background: AppTheme.line;
+    vertical-stretch: 0;
+}
+
+// Info panel used for hints, empty states and status blocks
+export component Panel inherits Rectangle {
+    vertical-stretch: 0;
+    background: AppTheme.surface-2;
+    border-radius: AppTheme.radius-8;
+    border-width: 1px;
+    border-color: AppTheme.line;
+}

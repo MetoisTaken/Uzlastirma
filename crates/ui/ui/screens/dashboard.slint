@@ -1,0 +1,559 @@
+import { ListView } from "std-widgets.slint";
+import { PersonTrigger, PersonInfo } from "../person_info.slint";
+import { TooltipState } from "../tooltip.slint";
+import { AppScroll } from "../scroll.slint";
+import { AppTheme, CaseRow } from "../theme.slint";
+import { AppCombo, FocusRing } from "../inputs.slint";
+import { IconFolder, IconChevronRight, AppIcon } from "../icons.slint";
+import { ActionButton, Card, Muted, Field, FieldRow, TextField, Chip, IconTile, HLine } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+// Yalnız görünen kişileri çiz. Kart yüksekliği kişi sayısına göre değişmez.
+component PeoplePreview inherits Rectangle {
+    in property <CaseRow> item;
+    in property <bool> hovered;
+    in property <length> pointer-x;
+    in property <length> pointer-y;
+    property <string> record-id: item.id;
+    property <int> columns: max(1, floor((root.width - AppTheme.space-12) / 212px));
+    property <int> capacity: columns;
+    property <int> total: item.groups.length;
+    property <int> remaining: start + capacity < total ? item.person-count - item.groups[start + capacity].offset : 0;
+    property <int> start: 0;
+    changed record-id => { start = 0; }
+    changed capacity => { start = 0; }
+    changed total => { start = 0; }
+    background: AppTheme.surface-2;
+    border-radius: AppTheme.radius-8;
+    HorizontalLayout {
+        x: AppTheme.space-12;
+        y: AppTheme.space-4;
+        width: parent.width - 2 * self.x;
+        height: AppTheme.icon-34;
+        cross-axis-alignment: center;
+        spacing: AppTheme.space-8;
+        Text {
+            text: root.total == 0 ? "Henüz taraf eklenmedi" : "Taraflar (" + root.item.person-count + ")";
+            color: AppTheme.text-2;
+            font-size: AppTheme.font-14;
+            font-weight: 600;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        if root.total > root.capacity : ActionButton {
+            compact: true;
+            label: root.start + root.capacity < root.total ? "+" + root.remaining + " kişi" : "Başa dön";
+            a11y: root.start + root.capacity < root.total ? "Sonraki tarafları göster" : "İlk tarafları göster";
+            clicked => { PersonInfo.close(); root.start = root.start + root.capacity < root.total ? root.start + root.capacity : 0; }
+        }
+    }
+    for slot in min(root.capacity, max(0, root.total - root.start)) : Rectangle {
+        property <length> stride: (root.width - AppTheme.space-12) / root.columns;
+        x: AppTheme.space-12 + slot * stride;
+        y: AppTheme.icon-40;
+        width: stride - AppTheme.space-12;
+        height: parent.height - self.y;
+        property <length> left: self.x;
+        for person[line] in root.item.groups[root.start + slot].people : Rectangle {
+            y: line * (AppTheme.input-height + AppTheme.space-4);
+            height: AppTheme.input-height;
+            width: parent.width;
+            property <bool> over: root.hovered && root.pointer-x >= parent.left && root.pointer-x < parent.left + self.width
+                && root.pointer-y >= parent.y + self.y && root.pointer-y < parent.y + self.y + self.height;
+            VerticalLayout {
+                alignment: center;
+                Text { text: person.name; font-size: AppTheme.font-14; font-weight: 600; color: AppTheme.text; overflow: elide; }
+                Text { text: person.role; font-size: AppTheme.font-12; color: AppTheme.text-2; overflow: elide; }
+            }
+            PersonTrigger {
+                hovered: parent.over;
+                case-id: root.item.id;
+                person-id: person.id;
+            }
+        }
+    }
+}
+
+export component DashboardScreen inherits Rectangle {
+    in property <length> page-pad;
+    property <int> search-focus-seq: ViewState.search_focus_seq;
+    init => {
+        if (ViewState.focus_search_on_open) {
+            ViewState.focus_search_on_open = false;
+            search-box.focus();
+        }
+    }
+    changed search-focus-seq => { search-box.focus(); }
+    property <bool> narrow: root.width < 760px;
+    property <length> inner-width: min(root.width, AppTheme.content-max);
+    // Birden fazla vekil varsa yalnız ilgili kart ek satır kadar uzar.
+    property <bool> stacked: root.inner-width - 2 * root.page-pad < 780px;
+    property <length> row-height: (root.stacked ? 7 : 4) * AppTheme.input-height + AppTheme.space-12 + (root.stacked ? AppTheme.space-8 : 0px);
+    property <int> active-index: 0;
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    background: transparent;
+
+    function select-row(next: int) {
+        let count = ViewState.case_rows.length;
+        if count <= 0 { return; }
+        root.active-index = clamp(next, 0, count - 1);
+        case-list.ensure-row-visible(root.active-index, ScrollBehavior.instant);
+    }
+
+    function page-step() -> int {
+        return max(1, floor(case-list.visible-height / root.row-height));
+    }
+
+    function open-active-row() {
+        let count = ViewState.case_rows.length;
+        if count <= 0 { return; }
+        let idx = clamp(root.active-index, 0, count - 1);
+        let row = ViewState.case_rows[idx];
+        if row.is_trashed {
+            ViewState.restore_case(row.id);
+        } else {
+            ViewState.open_case(row.id);
+        }
+    }
+
+    function handle-list-scroll-key(event: KeyEvent) -> EventResult {
+        let count = ViewState.case_rows.length;
+        if count <= 0 { return reject; }
+        if event.text == Key.PageDown {
+            root.select-row(root.active-index + root.page-step());
+            return accept;
+        }
+        if event.text == Key.PageUp {
+            root.select-row(root.active-index - root.page-step());
+            return accept;
+        }
+        if event.text == Key.Home {
+            root.select-row(0);
+            return accept;
+        }
+        if event.text == Key.End {
+            root.select-row(count - 1);
+            return accept;
+        }
+        return reject;
+    }
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        spacing: 0px;
+
+            // Üst sabit başlık ve arama/filtre/sıralama çubuğu
+            Rectangle {
+                vertical-stretch: 0;
+                height: header-box.preferred-height;
+                background: transparent;
+
+                header-box := VerticalLayout {
+                    width: root.inner-width;
+                    x: (parent.width - self.width) / 2;
+                    padding-left: root.page-pad;
+                    padding-right: root.page-pad;
+                    padding-top: root.narrow ? AppTheme.space-16 : AppTheme.space-24;
+                    padding-bottom: AppTheme.space-12;
+                    spacing: root.narrow ? AppTheme.space-12 : AppTheme.space-16;
+
+                    VerticalLayout {
+                        spacing: AppTheme.space-4;
+                        Text { text: "Dosyalar"; color: AppTheme.text; font-size: AppTheme.font-24; font-weight: 700; overflow: elide; }
+                        Text { text: "Uzlaştırma dosyalarınızı yönetin; teklif, ek belge ve raporları hazırlayın."; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    }
+
+                    Card {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: AppTheme.space-16;
+                            spacing: AppTheme.space-12;
+                            FieldRow {
+                                search-box := TextField {
+                                    horizontal-stretch: 1;
+                                    min-width: 220px;
+                                    pref-w: 280px;
+                                    label: "Dosyalarda ara";
+                                    reserve-message: false;
+                                    value <=> ViewState.search_text;
+                                    placeholder: "Dosya no, suç, taraf, telefon veya T.C. ara…";
+                                    edited(text) => { ViewState.search_edited(text); }
+                                }
+                                Field {
+                                    horizontal-stretch: 0;
+                                    min-width: 150px;
+                                    pref-w: 170px;
+                                    label: "Durum";
+                                    reserve-message: false;
+                                    Rectangle {
+                                        height: AppTheme.input-height;
+                                        AppCombo {
+                                            x: 0px;
+                                            width: min(parent.width, AppTheme.date-max);
+                                            label: "Durum";
+                                            model: ViewState.filter_options;
+                                            current-index <=> ViewState.filter_index;
+                                            selected(value) => { ViewState.filter_changed(ViewState.filter_index); }
+                                        }
+                                    }
+                                }
+                                Field {
+                                    horizontal-stretch: 0;
+                                    min-width: 180px;
+                                    pref-w: AppTheme.contact-max;
+                                    label: "Sıralama";
+                                    reserve-message: false;
+                                    Rectangle {
+                                        height: AppTheme.input-height;
+                                        AppCombo {
+                                            x: 0px;
+                                            width: min(parent.width, AppTheme.contact-max);
+                                            label: "Sıralama";
+                                            model: ViewState.sort_options;
+                                            current-index <=> ViewState.sort_index;
+                                            selected(value) => { ViewState.sort_changed(ViewState.sort_index); }
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: AppTheme.space-8;
+                                cross-axis-alignment: center;
+                                AppIcon { name: "inbox"; size: AppTheme.font-16; tint: AppTheme.text-3; }
+                                Text { text: ViewState.result_summary; color: AppTheme.text-3; font-size: AppTheme.font-14; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // İçerik alanı: boş durum veya sanallaştırılmış dosya listesi
+            Rectangle {
+                vertical-stretch: 1;
+                horizontal-stretch: 1;
+                background: transparent;
+
+                if ViewState.case_rows.length == 0 : AppScroll {
+                    width: parent.width;
+                    height: parent.height;
+                    VerticalLayout {
+                        y: 0px;
+                        height: self.preferred-height;
+                        width: root.inner-width;
+                        x: (parent.width - self.width) / 2;
+                        padding-left: root.page-pad;
+                        padding-right: root.page-pad;
+                        padding-top: AppTheme.space-4;
+                        padding-bottom: AppTheme.space-24;
+                        spacing: AppTheme.space-16;
+
+                        if ViewState.has_no_filtered_cases && ViewState.has_cases : Card {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: AppTheme.space-24;
+                                spacing: AppTheme.space-12;
+                                alignment: center;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    IconTile { icon: "search"; bg: AppTheme.surface-2; tint: AppTheme.text-3; }
+                                }
+                                Text { text: "Bu görünümde dosya bulunamadı"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; horizontal-alignment: center; }
+                                Muted { text: ViewState.empty_message; horizontal-alignment: center; }
+                                if ViewState.search_text != "" : HorizontalLayout {
+                                    alignment: center;
+                                    ActionButton { label: "Aramayı temizle"; icon: "close"; clicked => { ViewState.clear_search(); } }
+                                }
+                            }
+                        }
+
+                        if !ViewState.has_cases : Card {
+                            horizontal-stretch: 1;
+                            VerticalLayout {
+                                padding: AppTheme.space-24;
+                                spacing: AppTheme.space-12;
+                                alignment: center;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: AppTheme.icon-40 + AppTheme.space-24;
+                                        height: AppTheme.icon-40 + AppTheme.space-24;
+                                        border-radius: AppTheme.radius-12;
+                                        background: @linear-gradient(135deg, AppTheme.brand-a 0%, AppTheme.brand-b 100%);
+                                        drop-shadow-blur: 14px;
+                                        drop-shadow-offset-y: 4px;
+                                        drop-shadow-color: AppTheme.shadow;
+                                        IconFolder { x: (parent.width - self.size) / 2; y: (parent.height - self.size) / 2; size: AppTheme.font-24; tint: AppTheme.on-accent; }
+                                    }
+                                }
+                                Text { text: "İlk dosyanızı ekleyin"; color: AppTheme.text; font-size: AppTheme.font-18; font-weight: 600; horizontal-alignment: center; }
+                                Muted { text: "Yeni dosya oluşturarak taraf bilgilerini girebilir, teklif ve rapor belgelerinizi hazırlayabilirsiniz."; horizontal-alignment: center; }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: AppTheme.space-12;
+                                    ActionButton { label: "Yeni dosya oluştur"; icon: "plus"; primary: true; clicked => { ViewState.new_case(); } }
+                                    ActionButton {
+                                        label: ViewState.uyap_syncing ? "Alınıyor…" : "UYAP'tan getir";
+                                        icon: "shield";
+                                        enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+                                        clicked => { ViewState.sync_uyap(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Sanallaştırılmış dosya listesi (yalnız görünen kartlar oluşturulur)
+                list-focus := FocusScope {
+                    visible: ViewState.case_rows.length > 0;
+                    enabled: ViewState.case_rows.length > 0;
+                    width: parent.width;
+                    height: parent.height;
+                    property <bool> by-key: false;
+
+                    focus-gained(reason) => {
+                        if reason == FocusReason.tab-navigation { self.by-key = true; }
+                        if reason == FocusReason.programmatic || reason == FocusReason.pointer-click { self.by-key = false; }
+                        root.select-row(root.active-index);
+                    }
+                    capture-key-pressed(event) => {
+                        let modifier = event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Control || event.text == Key.ControlR
+                            || event.text == Key.Alt || event.text == Key.AltGr || event.text == Key.Meta || event.text == Key.MetaR;
+                        if !modifier { self.by-key = true; }
+                        return reject;
+                    }
+                    key-pressed(event) => {
+                        let count = ViewState.case_rows.length;
+                        if count <= 0 { return reject; }
+                        if event.text == Key.DownArrow {
+                            root.select-row(root.active-index + 1);
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            root.select-row(root.active-index - 1);
+                            return accept;
+                        }
+                        if event.text == Key.Return || event.text == Key.Space {
+                            root.open-active-row();
+                            return accept;
+                        }
+                        return root.handle-list-scroll-key(event);
+                    }
+
+                    case-list := ListView {
+                        changed content-y => { TooltipState.clear(); PersonInfo.close(); }
+                        width: parent.width;
+                        height: parent.height;
+                        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+                        horizontal-scrollbar-policy: ScrollBarPolicy.always-off;
+
+                        for row[index] in ViewState.case_rows : Rectangle {
+                            height: root.row-height + max(0, row.lines - 2) * (AppTheme.input-height + AppTheme.space-4);
+                            width: case-list.visible-width;
+                            background: transparent;
+
+                            card := Rectangle {
+                                x: (parent.width - self.width) / 2;
+                                y: AppTheme.space-4;
+                                width: min(parent.width, AppTheme.content-max) - 2 * root.page-pad;
+                                height: parent.height - AppTheme.space-12;
+                                background: card-touch.pressed ? AppTheme.pressed : card-touch.has-hover ? AppTheme.hover : AppTheme.surface;
+                                border-radius: AppTheme.radius-12;
+                                border-width: 1px;
+                                border-color: card-touch.has-hover ? AppTheme.line-strong : AppTheme.line;
+                                animate background { duration: 110ms; easing: ease-out; enabled: AppTheme.motion; }
+                                animate border-color { duration: 110ms; easing: ease-out; enabled: AppTheme.motion; }
+                                accessible-role: button;
+                                accessible-label: row.conciliation_no + " — " + row.offense;
+                                accessible-description: row.status_text + " · " + row.agency + " · " + row.days_text + " · " + row.parties_text;
+                                accessible-action-default => {
+                                    root.active-index = index;
+                                    if row.is_trashed {
+                                        ViewState.restore_case(row.id);
+                                    } else {
+                                        ViewState.open_case(row.id);
+                                    }
+                                }
+
+                                card-touch := TouchArea {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    mouse-cursor: pointer;
+                                    pointer-event(event) => {
+                                        if event.kind == PointerEventKind.down {
+                                            list-focus.by-key = false;
+                                        }
+                                    }
+                                    clicked => {
+                                        TooltipState.clear(); PersonInfo.close();
+                                        root.active-index = index;
+                                        if !row.is_trashed {
+                                            ViewState.open_case(row.id);
+                                        }
+                                    }
+                                }
+
+                                info := VerticalLayout {
+                                    x: AppTheme.space-16;
+                                    y: AppTheme.space-12;
+                                    width: root.stacked ? parent.width - 2 * self.x : min(470px, parent.width * 0.46);
+                                    height: root.stacked ? parent.height - parties.height - 3 * AppTheme.space-12 : parent.height - 2 * AppTheme.space-12;
+                                    alignment: center;
+                                    spacing: root.stacked ? AppTheme.space-4 : AppTheme.space-8;
+                                    HorizontalLayout {
+                                        spacing: AppTheme.space-8;
+                                        cross-axis-alignment: center;
+                                        Text {
+                                            text: row.conciliation_no;
+                                            color: AppTheme.text;
+                                            font-size: AppTheme.font-18;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                        Chip {
+                                            text: row.status_text;
+                                            bg: row.is_open ? AppTheme.success-bg : AppTheme.closed-bg;
+                                            fg: row.is_open ? AppTheme.success-text : AppTheme.closed-text;
+                                        }
+                                        if row.has_extensions : Rectangle {
+                                            height: AppTheme.space-24;
+                                            border-radius: AppTheme.radius-12;
+                                            background: AppTheme.surface-2;
+                                            border-width: 1px;
+                                            border-color: AppTheme.line;
+                                            width: ext-text.preferred-width + AppTheme.space-16;
+                                            ext-text := Text {
+                                                x: AppTheme.space-8;
+                                                width: self.preferred-width;
+                                                height: parent.height;
+                                                vertical-alignment: center;
+                                                text: row.extension_badge;
+                                                color: AppTheme.text-2;
+                                                font-size: AppTheme.font-12;
+                                                font-weight: 500;
+                                            }
+                                        }
+                                        Rectangle { horizontal-stretch: 1; background: transparent; }
+                                    }
+
+                                    Text {
+                                        text: row.offense;
+                                        wrap: word-wrap;
+                                        max-height: AppTheme.input-height;
+                                        color: AppTheme.text;
+                                        font-size: AppTheme.font-16;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: row.agency + "  ·  " + row.process_no_text;
+                                        color: AppTheme.text-2;
+                                        font-size: AppTheme.font-14;
+                                        overflow: elide;
+                                    }
+
+                                    HorizontalLayout {
+                                        spacing: AppTheme.space-8;
+                                        alignment: start;
+                                        cross-axis-alignment: center;
+                                        if !row.is_trashed : HorizontalLayout {
+                                            cross-axis-alignment: center;
+                                            spacing: AppTheme.space-12;
+                                            Chip {
+                                                text: row.days_text;
+                                                icon: row.is_overdue ? "alert" : row.is_open ? "clock" : "";
+                                                bg: !row.is_open ? AppTheme.closed-bg : row.is_overdue ? AppTheme.overdue-bg : row.is_due_soon ? AppTheme.warning-bg : AppTheme.success-bg;
+                                                fg: !row.is_open ? AppTheme.closed-text : row.is_overdue ? AppTheme.overdue-text : row.is_due_soon ? AppTheme.warning-text : AppTheme.success-text;
+                                            }
+                                            Text {
+                                                text: row.deadline_hint;
+                                                color: AppTheme.text-3;
+                                                font-size: AppTheme.font-12;
+                                                overflow: elide;
+                                            }
+                                            IconChevronRight {
+                                                size: AppTheme.font-16;
+                                                tint: card-touch.has-hover ? AppTheme.text : AppTheme.text-3;
+                                                cross-axis-self-alignment: center;
+                                            }
+                                        }
+
+                                        if row.is_trashed : ActionButton {
+                                            label: "Geri yükle";
+                                            icon: "restore";
+                                            compact: true;
+                                            a11y: row.conciliation_no + " — Geri yükle";
+                                            clicked => { search-box.focus(); ViewState.restore_case(row.id); }
+                                        }
+                                    }
+                                }
+                                parties := PeoplePreview {
+                                    item: row;
+                                    hovered: card-touch.has-hover && !card-touch.pressed;
+                                    pointer-x: card-touch.mouse-x - self.x;
+                                    pointer-y: card-touch.mouse-y - self.y;
+                                    x: root.stacked ? info.x : info.x + info.width + AppTheme.space-16;
+                                    y: root.stacked ? parent.height - self.height - AppTheme.space-12 : AppTheme.space-12;
+                                    width: parent.width - self.x - AppTheme.space-16;
+                                    height: root.stacked ? parent.height - 4 * AppTheme.input-height + AppTheme.space-8 : parent.height - 2 * AppTheme.space-12;
+                                }
+
+                                FocusRing {
+                                    radius: AppTheme.radius-12;
+                                    visible: list-focus.has-focus && list-focus.by-key && root.active-index == index;
+                                }
+                            }
+                        }
+                    }
+
+                    // AppScroll ile aynı görünüm ve dokunma davranışında kaydırma çubuğu
+                    list-track := TouchArea {
+                        x: parent.width - self.width;
+                        width: AppTheme.space-12 + AppTheme.space-4;
+                        height: parent.height;
+                        visible: case-list.content-height > case-list.visible-height;
+                        property <length> start-y;
+                        property <length> start-scroll;
+                        property <length> range: max(0px, case-list.content-height - case-list.visible-height);
+                        property <length> travel: max(1px, self.height - list-thumb.height);
+
+                        pointer-event(event) => {
+                            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                                if self.mouse-y < list-thumb.y || self.mouse-y > list-thumb.y + list-thumb.height {
+                                    case-list.content-y = -clamp((self.mouse-y - list-thumb.height / 2) * self.range / self.travel, 0px, self.range);
+                                }
+                                self.start-y = self.mouse-y;
+                                self.start-scroll = case-list.content-y;
+                            }
+                        }
+                        moved => {
+                            if self.pressed {
+                                case-list.content-y = clamp(self.start-scroll - (self.mouse-y - self.start-y) * self.range / self.travel, -self.range, 0px);
+                            }
+                        }
+                        scroll-event(event) => {
+                            let next = clamp(case-list.content-y + event.delta-y, -self.range, 0px);
+                            if next == case-list.content-y { return reject; }
+                            case-list.content-y = next;
+                            return accept;
+                        }
+
+                        list-thumb := Rectangle {
+                            width: parent.has-hover || parent.pressed ? AppTheme.space-8 : AppTheme.space-4;
+                            height: min(parent.height, max(AppTheme.space-24, parent.height * case-list.visible-height / max(1px, case-list.content-height)));
+                            x: parent.width - self.width - AppTheme.space-4;
+                            y: parent.range > 0px ? clamp(-case-list.content-y / parent.range, 0, 1) * (parent.height - self.height) : 0px;
+                            border-radius: AppTheme.radius-4;
+                            background: AppTheme.input-line;
+                            animate width { duration: 100ms; enabled: AppTheme.motion; }
+                        }
+                    }
+                }
+            }
+        }
+}

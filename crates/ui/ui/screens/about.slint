@@ -1,0 +1,332 @@
+import { AppScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { AppIcon } from "../icons.slint";
+import { ActionButton, Card, Chip, IconTile, LabelText, Panel, HLine } from "../controls.slint";
+import { AppCheck, AppTextArea } from "../inputs.slint";
+import { ViewState } from "../view_state.slint";
+
+export component AboutScreen inherits AppScroll {
+    in property <length> page-pad;
+
+    vertical-stretch: 1;
+    VerticalLayout {
+        height: self.preferred-height;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-24;
+        padding-bottom: AppTheme.space-24;
+        spacing: AppTheme.space-16;
+
+        HorizontalLayout {
+            spacing: AppTheme.space-8;
+            cross-axis-alignment: center;
+            ActionButton {
+                label: "";
+                a11y: "Geri";
+                shortcut: "Esc";
+                icon: "back";
+                subtle: true;
+                clicked => { ViewState.close_about(); }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: AppTheme.space-4;
+                Text { text: "Ayarlar ve hakkında"; color: AppTheme.text; font-size: AppTheme.font-24; font-weight: 700; overflow: elide; }
+            }
+        }
+
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-16;
+
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    Rectangle {
+                        width: AppTheme.icon-40;
+                        height: AppTheme.icon-40;
+                        border-radius: AppTheme.radius-8;
+                        background: @linear-gradient(135deg, AppTheme.brand-a 0%, AppTheme.brand-b 100%);
+                        Text {
+                            text: "U";
+                            width: 100%;
+                            height: 100%;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            color: AppTheme.on-accent;
+                            font-size: AppTheme.font-18;
+                            font-weight: 700;
+                            accessible-role: none;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: AppTheme.space-4;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: AppTheme.space-8;
+                            cross-axis-alignment: center;
+                            Text { text: "Uzlaştırma"; color: AppTheme.text; font-size: AppTheme.font-18; font-weight: 700; }
+                            Chip {
+                                text: "AGPL-3.0";
+                                bg: AppTheme.surface-2;
+                                fg: AppTheme.text-2;
+                            }
+                        }
+                        Text {
+                            text: "Sürüm " + ViewState.app_version + "  ·  Açık kaynak ve ücretsiz masaüstü uygulaması";
+                            color: AppTheme.text-2;
+                            font-size: AppTheme.font-14;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                FlexboxLayout {
+                    spacing: AppTheme.space-8;
+                    flex-wrap: wrap;
+                    ActionButton {
+                        label: "GitHub deposu";
+                        icon: "external";
+                        compact: true;
+                        subtle: true;
+                        clicked => { ViewState.open_github_repo(); }
+                    }
+                    ActionButton {
+                        label: "Made with Slint";
+                        icon: "external";
+                        compact: true;
+                        subtle: true;
+                        clicked => { ViewState.open_slint_site(); }
+                    }
+                }
+
+                HLine { }
+
+                Panel {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: AppTheme.space-16;
+                        spacing: AppTheme.space-8;
+                        LabelText { text: "Veri klasörü"; }
+                        Text {
+                            text: ViewState.data_folder_path;
+                            color: AppTheme.text;
+                            font-size: AppTheme.font-14;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Veritabanı, yedekler ve uygulama tercihleri bu klasörde saklanır.";
+                            color: AppTheme.text-3;
+                            font-size: AppTheme.font-12;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            padding-top: AppTheme.space-4;
+                            alignment: start;
+                            ActionButton {
+                                label: "Klasörü aç";
+                                icon: "folder";
+                                clicked => { ViewState.open_data_folder(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Güncellemeler
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-12;
+
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile {
+                        icon: ViewState.update_available ? "check-circle" : "restore";
+                        bg: ViewState.update_available ? AppTheme.accent-soft : AppTheme.surface-2;
+                        tint: ViewState.update_available ? AppTheme.accent-text : AppTheme.text-2;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: AppTheme.space-4;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: AppTheme.space-8;
+                            cross-axis-alignment: center;
+                            Text {
+                                text: "Güncellemeler";
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-16;
+                                font-weight: 600;
+                            }
+                            if ViewState.update_available : Chip {
+                                text: "Yeni sürüm " + ViewState.update_latest_version;
+                                bg: AppTheme.accent-soft;
+                                fg: AppTheme.accent-text;
+                            }
+                            if !ViewState.update_available && ViewState.update_status_kind == "ok" : Chip {
+                                text: "Güncel";
+                                bg: AppTheme.success-bg;
+                                fg: AppTheme.success-text;
+                            }
+                        }
+                        Text {
+                            text: ViewState.update_status_text;
+                            color: ViewState.update_status_kind == "error" ? AppTheme.danger-text : AppTheme.text-2;
+                            font-size: AppTheme.font-14;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: AppTheme.space-4;
+                    AppCheck {
+                        text: "Program açılınca güncellemeleri denetle ve kur (önerilir)";
+                        checked <=> ViewState.auto_update_enabled;
+                        toggled => { ViewState.auto_update_changed(); }
+                    }
+                    Text {
+                        text: "Yeni sürüm arka planda indirilir ve program kendiliğinden yeniden başlar. Kaydedilmemiş bir işiniz varsa beklenir. Kayıtlarınıza, belgelerinize ve şablonlarınıza dokunulmaz.";
+                        color: AppTheme.text-3;
+                        font-size: AppTheme.font-12;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if ViewState.update_available : Panel {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: AppTheme.space-16;
+                        spacing: AppTheme.space-8;
+                        HorizontalLayout {
+                            spacing: AppTheme.space-8;
+                            cross-axis-alignment: center;
+                            AppIcon { name: "shield"; size: AppTheme.font-16; tint: AppTheme.accent-text; }
+                            Text {
+                                text: ViewState.update_published_at != ""
+                                    ? "Sürüm " + ViewState.update_latest_version + "  ·  " + ViewState.update_published_at + "  ·  SHA-256 doğrulamalı"
+                                    : "Sürüm " + ViewState.update_latest_version + "  ·  SHA-256 doğrulamalı";
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-14;
+                                font-weight: 600;
+                                horizontal-stretch: 1;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if ViewState.update_notes != "" : Text {
+                            text: ViewState.update_notes;
+                            color: AppTheme.text-2;
+                            font-size: AppTheme.font-12;
+                            wrap: word-wrap;
+                        }
+                        if ViewState.update_downloading : VerticalLayout {
+                            spacing: AppTheme.space-4;
+                            Text {
+                                text: ViewState.update_progress_text;
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-12;
+                                font-weight: 600;
+                            }
+                            Rectangle {
+                                height: 6px;
+                                border-radius: 3px;
+                                background: AppTheme.surface-2;
+                                clip: true;
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    height: parent.height;
+                                    width: parent.width * max(0, min(100, ViewState.update_progress_pct)) / 100;
+                                    border-radius: 3px;
+                                    background: AppTheme.accent;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                FlexboxLayout {
+                    spacing: AppTheme.space-8;
+                    flex-wrap: wrap;
+                    if ViewState.update_ready : ActionButton {
+                        label: "Şimdi yeniden başlat";
+                        icon: "restore";
+                        primary: true;
+                        clicked => { ViewState.restart_for_update(); }
+                    }
+                    if ViewState.update_available && !ViewState.update_downloading && !ViewState.update_ready : ActionButton {
+                        label: "Şimdi güncelle";
+                        icon: "restore";
+                        primary: true;
+                        enabled: !ViewState.update_checking && !ViewState.generation_active;
+                        clicked => { ViewState.install_update(); }
+                    }
+                    if ViewState.update_downloading : ActionButton {
+                        label: "İptal";
+                        icon: "close";
+                        danger: true;
+                        clicked => { ViewState.cancel_update(); }
+                    }
+                    ActionButton {
+                        label: ViewState.update_checking ? "Denetleniyor…" : "Güncellemeleri denetle";
+                        icon: "restore";
+                        enabled: !ViewState.update_checking && !ViewState.update_downloading && !ViewState.update_ready;
+                        clicked => { ViewState.check_updates(); }
+                    }
+                    ActionButton {
+                        label: "Sürüm notları";
+                        icon: "external";
+                        subtle: true;
+                        clicked => { ViewState.open_update_release(); }
+                    }
+                }
+            }
+        }
+
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-12;
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    Text {
+                        text: "Üçüncü taraf lisansları";
+                        horizontal-stretch: 1;
+                        color: AppTheme.text;
+                        font-size: AppTheme.font-16;
+                        font-weight: 600;
+                    }
+                    ActionButton {
+                        label: "Listeyi kopyala";
+                        clicked => { licenses.copy-all(); }
+                    }
+                }
+                Text {
+                    text: "Tam lisans metinleri ve telif bildirimleri dağıtım paketindeki LISANSLAR.txt dosyasındadır.";
+                    color: AppTheme.text-2;
+                    font-size: AppTheme.font-14;
+                    wrap: word-wrap;
+                }
+                licenses := AppTextArea {
+                    label: "Lisans listesi";
+                    horizontal-stretch: 1;
+                    control-height: 6 * AppTheme.input-height;
+                    read-only: true;
+                    text: ViewState.third_party_licenses;
+                }
+            }
+        }
+    }
+}

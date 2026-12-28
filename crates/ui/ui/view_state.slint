@@ -1,0 +1,388 @@
+import { Date } from "std-widgets.slint";
+import { CaseRow, PartyRow, DocRow, BackupRow, OptionRow, AgencyOptionRow, ChartBarRow, OutcomeRow, DisbursementRow } from "theme.slint";
+
+export global ViewState {
+    in-out property <image> app_icon;
+
+    // ---- window chrome (cross-platform frameless titlebar) ----
+    in-out property <bool> is_macos: false;
+    in-out property <bool> window_maximized: false;
+    in-out property <bool> window_focused: true;
+
+    // ---- navigation / views ----
+    in-out property <bool> is_welcome: false;
+    in-out property <bool> is_profile: false;
+    in-out property <bool> is_dashboard: true;
+    in-out property <bool> is_analytics: false;
+    in-out property <bool> is_backup: false;
+    in-out property <bool> is_editor: false;
+    in-out property <bool> is_about: false;
+    // Kayıtlar okunamadığında ilk kurulum veya boş liste yerine gösterilen kurtarma ekranı.
+    in-out property <bool> is_data_error: false;
+    in-out property <string> data_error_detail: "";
+    in-out property <string> message: "";
+    in-out property <bool> has_message: false;
+    in-out property <string> message_kind: "success";
+    in-out property <int> message_revision: 0;
+    in-out property <string> storage_warning: "";
+    in-out property <string> theme_label: "Tema: Windows";
+    in-out property <int> theme_mode: 0;
+    in-out property <string> app_version: "";
+    in-out property <string> data_folder_path: "";
+    in-out property <string> third_party_licenses: "";
+    in-out property <int> search_focus_seq: 0;
+    in-out property <bool> focus_search_on_open: false;
+
+    // ---- GitHub Releases güncelleyici ----
+    in-out property <bool> auto_update_enabled: true;
+    in-out property <bool> update_checking: false;
+    in-out property <bool> update_downloading: false;
+    in-out property <bool> update_available: false;
+    in-out property <string> update_latest_version: "";
+    in-out property <string> update_published_at: "";
+    in-out property <string> update_notes: "";
+    in-out property <string> update_status_text: "Yeni sürümler GitHub üzerinden denetlenir.";
+    in-out property <string> update_status_kind: "idle";
+    in-out property <string> update_progress_text: "";
+    in-out property <int> update_progress_pct: 0;
+    in-out property <bool> update_ready: false;
+    in-out property <string> update_bar_text: "";
+    in-out property <bool> update_bar_ready: false;
+
+    // ---- UYAP senkronizasyonu ----
+    in-out property <bool> uyap_syncing: false;
+    in-out property <bool> uyap_connected: false;
+    in-out property <string> uyap_status_text: "";
+    in-out property <string> uyap_last_sync_text: "";
+    in-out property <int> uyap_incoming_count: 0;
+
+    // ---- Analiz ve Reddiyatlar ----
+    in-out property <[string]> an_year_options: ["Tüm yıllar"];
+    in-out property <int> an_year_index: 0;
+    in-out property <[string]> an_agency_options: ["Tüm adliyeler"];
+    in-out property <int> an_agency_index: 0;
+    in-out property <[string]> an_status_options: ["Tüm durumlar", "Ödeme emri / Ödendi", "Bekleyen / Diğer"];
+    in-out property <int> an_status_index: 0;
+    in-out property <string> an_search_text: "";
+
+    in-out property <string> an_net_total: "0,00 ₺";
+    in-out property <string> an_gross_sub: "Brüt: 0,00 ₺ · 0 reddiyat";
+    in-out property <string> an_tax_total: "0,00 ₺";
+    in-out property <string> an_tax_sub: "Gelir V.: 0,00 ₺ · Damga V.: 0,00 ₺";
+    in-out property <string> an_agreement_rate: "—";
+    in-out property <string> an_agreement_sub: "0 tamamlanan dosya";
+    in-out property <string> an_payment_ready: "0";
+    in-out property <string> an_payment_sub: "0 bekleyen · Masraf: 0,00 ₺";
+    in-out property <string> an_period_title: "Yıllara Göre Net Kazanç";
+    in-out property <[ChartBarRow]> an_period_bars: [];
+    in-out property <[OutcomeRow]> an_outcome_rows: [];
+    in-out property <[ChartBarRow]> an_agency_bars: [];
+    in-out property <[DisbursementRow]> an_rows: [];
+    in-out property <string> an_table_summary: "";
+
+    // Date picker mirrors: current field value parsed by main.rs (or today when empty/invalid).
+    in-out property <Date> cal_cf_assignment: { day: 1, month: 1, year: 2026 };
+    in-out property <Date> cal_cf_received: { day: 1, month: 1, year: 2026 };
+    in-out property <Date> cal_cf_start: { day: 1, month: 1, year: 2026 };
+    in-out property <Date> cal_cf_report: { day: 1, month: 1, year: 2026 };
+    in-out property <Date> cal_party_birth: { day: 1, month: 1, year: 2026 };
+    in-out property <Date> cal_guardian_birth: { day: 1, month: 1, year: 2026 };
+    in-out property <Date> cal_petition_date: { day: 1, month: 1, year: 2026 };
+    in-out property <Date> today_date: { day: 1, month: 1, year: 2026 };
+
+    // ---- profile ----
+    in-out property <string> pf_full_name: "";
+    in-out property <string> pf_tc_kimlik_no: "";
+    in-out property <string> pf_registry_no: "";
+    in-out property <string> pf_phone: "";
+    in-out property <string> pf_email: "";
+    in-out property <string> pf_bank_name: "";
+    in-out property <string> pf_iban: "";
+    in-out property <string> pf_address: "";
+    in-out property <string> err_full_name: "";
+    in-out property <string> err_tc_kimlik_no: "";
+    in-out property <string> err_registry_no: "";
+    in-out property <string> err_phone: "";
+    in-out property <string> err_iban: "";
+    in-out property <bool> can_profile_back: false;
+    in-out property <bool> can_return_welcome: false;
+
+    // ---- dashboard ----
+    in-out property <[CaseRow]> case_rows: [];
+    in-out property <[string]> filter_options: ["Açık", "Kapalı", "Tümü"];
+    in-out property <int> filter_index: 0;
+    in-out property <[string]> sort_options: ["Son tarihe göre", "Eklenme tarihine göre", "Dosya numarasına göre"];
+    in-out property <int> sort_index: 0;
+    in-out property <string> search_text: "";
+    in-out property <bool> has_cases: false;
+    in-out property <bool> has_no_filtered_cases: false;
+    in-out property <string> empty_message: "";
+    in-out property <string> result_summary: "";
+
+    // ---- backup ----
+    in-out property <[BackupRow]> backup_rows: [];
+    in-out property <string> backup_folder_path: "";
+    in-out property <string> last_auto_backup_text: "";
+    in-out property <string> next_auto_backup_text: "";
+    in-out property <bool> backup_has_next_check: false;
+    in-out property <string> backup_retention_text: "Son 12 otomatik yedek saklanır; elle alınanlar silinmez, uygulama açıkken haftada bir alınır.";
+    in-out property <bool> auto_backup_enabled: true;
+    in-out property <string> backup_archive_path: "";
+
+    // ---- editor: shared ----
+    in-out property <int> selected_tab: 0;
+    in-out property <string> case_title: "";
+    in-out property <bool> has_saved_case: false;
+    in-out property <bool> is_case_dirty: false;
+
+    // case form
+    in-out property <string> cf_agency_name: "";
+    in-out property <[AgencyOptionRow]> agency_suggestions: [];
+    in-out property <string> agency_suggestion_footer: "";
+    in-out property <string> cf_conciliation_no: "";
+    in-out property <int> cf_process_type_index: 0;
+    in-out property <string> cf_process_no: "";
+    in-out property <string> cf_offense_summary: "";
+    in-out property <string> cf_assignment_date: "";
+    in-out property <string> cf_received_date: "";
+    in-out property <string> cf_start_date: "";
+    in-out property <int> cf_result_index: 0;
+    in-out property <[string]> result_options: ["", "KISMİ UZLAŞMA SAĞLANMIŞTIR.", "UZLAŞMA EDİMSİZ SAĞLANMIŞTIR.", "UZLAŞMA EDİMLİ SAĞLANMIŞTIR.", "UZLAŞMA TEKLİF AŞAMASINDA SONLANDIRILMIŞTIR.", "UZLAŞMA SAĞLANAMAMIŞTIR."];
+    in-out property <string> cf_report_date: "";
+    in-out property <string> cf_report_place: "";
+    in-out property <bool> is_case_closed: false;
+    in-out property <bool> can_delete_case: false;
+    in-out property <string> case_closed_reason: "";
+    in-out property <string> deadline_summary: "";
+    in-out property <string> focus_field: "";
+    in-out property <int> focus_revision: 0;
+    in-out property <string> err_narrative: "";
+    in-out property <string> err_agency: "";
+    in-out property <string> err_conciliation: "";
+    in-out property <string> err_process_no: "";
+    in-out property <string> err_offense: "";
+    in-out property <string> err_assignment_date: "";
+    in-out property <string> err_received_date: "";
+    in-out property <string> err_start_date: "";
+    in-out property <string> err_result: "";
+    in-out property <string> err_report_date: "";
+    in-out property <string> err_report_place: "";
+    in-out property <string> err_petition_days: "";
+    in-out property <string> err_petition_date: "";
+
+    // parties
+    in-out property <[PartyRow]> party_rows: [];
+    in-out property <[string]> party_role_options: [];
+    in-out property <[string]> attorney_client_options: [];
+    in-out property <int> attorney_client_index: 0;
+    in-out property <string> party_editing_title: "Yeni taraf";
+    in-out property <bool> is_editing_party: false;
+    in-out property <string> editing_party_id: "";
+    in-out property <bool> has_edited_party_changes: false;
+    in-out property <int> pf_role_index: 0;
+    in-out property <string> pf_first_name: "";
+    in-out property <string> pf_last_name: "";
+    in-out property <string> pf_party_tc_kimlik_no: "";
+    in-out property <string> pf_party_address: "";
+    in-out property <string> pf_party_phone: "";
+    in-out property <string> pf_father_name: "";
+    in-out property <string> pf_mother_name: "";
+    in-out property <string> pf_birth_place: "";
+    in-out property <string> pf_birth_date: "";
+    in-out property <bool> pf_offer_required: true;
+    in-out property <string> pf_guardian_first_name: "";
+    in-out property <string> pf_guardian_last_name: "";
+    in-out property <string> pf_guardian_tc_kimlik_no: "";
+    in-out property <string> pf_guardian_address: "";
+    in-out property <string> pf_guardian_phone: "";
+    in-out property <string> pf_guardian_father_name: "";
+    in-out property <string> pf_guardian_mother_name: "";
+    in-out property <string> pf_guardian_birth_place: "";
+    in-out property <string> pf_guardian_birth_date: "";
+    in-out property <string> pf_attorney_bar: "";
+    in-out property <string> pf_attorney_reg_no: "";
+    in-out property <string> err_party_first: "";
+    in-out property <string> err_party_last: "";
+    in-out property <string> err_party_tckn: "";
+    in-out property <string> err_party_phone: "";
+    in-out property <string> err_party_birth_date: "";
+    in-out property <string> err_guardian_first: "";
+    in-out property <string> err_guardian_last: "";
+    in-out property <string> err_guardian_tckn: "";
+    in-out property <string> err_guardian_phone: "";
+    in-out property <string> err_guardian_birth_date: "";
+    in-out property <string> err_attorney_client: "";
+    in-out property <string> err_attorney_bar: "";
+    in-out property <string> err_attorney_reg: "";
+    // Quick-fill from a previously saved attorney (bar / registration number).
+    in-out property <bool> can_fill_attorney: false;
+    in-out property <string> attorney_fill_label: "";
+    // Related-party phone transfer only: child <-> legal representative (inline child form),
+    // vekil <-> müvekkil and linked legal representative <-> represented party (saved links).
+    in-out property <bool> can_child_phone_from_guardian: false;
+    in-out property <bool> can_guardian_phone_from_child: false;
+    in-out property <bool> show_linked_phone_transfer_slot: false;
+    in-out property <string> linked_phone_transfer_label: "";
+
+    // outputs
+    in-out property <[DocRow]> offer_docs: [];
+    in-out property <[DocRow]> report_docs: [];
+    in-out property <[DocRow]> additional_docs: [];
+
+    // additional documents
+    in-out property <[string]> additional_type_options: ["Ek süre dilekçesi", "Muhtıra mektubu", "SEGBİS dilekçesi", "İstinabe dilekçesi", "Tebligat talebi"];
+    in-out property <int> additional_type_index: 0;
+    in-out property <[string]> petition_type_options: ["Birinci ek süre", "İkinci ek süre"];
+    in-out property <int> petition_type_index: 0;
+    in-out property <string> petition_days_text: "20";
+    in-out property <string> petition_date_text: "";
+    in-out property <string> petition_reason: "";
+    in-out property <string> petition_deadline_label: "Esas alınan son gün: -";
+    in-out property <string> petition_save_hint: "";
+    in-out property <string> petition_context_notice: "";
+    in-out property <string> first_extension_required_message: "İkinci ek süre için önce verilmiş birinci ek süreyi kaydedin.";
+    in-out property <bool> is_second_petition_blocked: false;
+    in-out property <string> remove_first_extension_hint: "Birinci ek süreyi kaldırmadan önce ikinci ek süreyi kaldırın.";
+    in-out property <bool> show_remove_first_hint: false;
+    in-out property <bool> show_remove_extension: false;
+    in-out property <[string]> supplementary_parties: [];
+    in-out property <int> supplementary_party_index: 0;
+    in-out property <string> supp_prison: "";
+    in-out property <string> supp_authority: "";
+    in-out property <[AgencyOptionRow]> supp_authority_suggestions: [];
+    in-out property <string> supp_authority_footer: "";
+    in-out property <[OptionRow]> service_parties: [];
+    in-out property <string> service_summary: "Bu dosyada henüz taraf yok.";
+    in-out property <bool> can_generate_additional: true;
+    in-out property <string> additional_disabled_reason: "";
+
+    // report (tab 5)
+    in-out property <string> report_narrative: "";
+    in-out property <string> report_items_notice: "";
+    in-out property <[string]> report_item_lines: [];
+
+    // dialog overlay
+    in-out property <bool> dialog_visible: false;
+    in-out property <string> dialog_title: "";
+    in-out property <string> dialog_message: "";
+    in-out property <string> dialog_primary_text: "";
+    in-out property <string> dialog_secondary_text: "";
+    in-out property <string> dialog_cancel_text: "Vazgeç";
+    in-out property <string> dialog_kind: "info";
+    in-out property <bool> dialog_focus_primary: false;
+    in-out property <bool> dialog_primary_danger: false;
+    in-out property <int> dialog_revision: 0;
+
+    // arka planda belge üretimi
+    in-out property <bool> generation_active: false;
+    in-out property <bool> generation_cancelling: false;
+    in-out property <string> generation_text: "";
+
+    // ---- callbacks ----
+    callback home();
+    callback start_manual_setup();
+    callback return_to_welcome();
+    callback new_case();
+    callback edit_profile();
+    callback profile_back();
+    callback save_profile();
+    callback open_backups();
+    callback open_analytics();
+    callback analytics_year_changed(int);
+    callback analytics_agency_changed(int);
+    callback analytics_status_changed(int);
+    callback analytics_search_edited(string);
+    callback export_analytics_csv();
+    callback open_uyap();
+    callback sync_uyap();
+    callback sync_uyap_full_history();
+    callback uyap_poll();
+    callback record_activity();
+    callback theme_selected(int);
+    callback open_about();
+    callback close_about();
+    callback focus_search();
+    callback check_dirty();
+
+    callback save_case();
+    callback close_case();
+    callback reopen_case();
+    callback delete_case();
+    callback open_case_folder();
+    callback agency_query_changed(string);
+    callback agency_selected(string);
+    callback process_type_changed(int);
+    callback tab_changed(int);
+
+    callback open_case(string);
+    callback restore_case(string);
+    callback search_edited(string);
+    callback clear_search();
+    callback filter_changed(int);
+    callback sort_changed(int);
+    // Per-keystroke validation: first argument is the LiveField key, second the edited text.
+    callback live_edited(string, string);
+
+    callback manual_backup();
+    callback toggle_auto_backup();
+    callback request_delete_backup(string);
+    callback open_backup_folder();
+    callback choose_backup();
+    callback restore_backup();
+    callback start_restore_row(string);
+    callback backup_path_edited(string);
+
+    callback add_party();
+    callback cancel_party_edit();
+    callback edit_party(string);
+    callback request_delete_party(string);
+    callback new_party();
+    callback retry_data();
+    callback open_data_folder();
+
+    callback generate_offers();
+    callback generate_report();
+    callback generate_additional_document();
+    callback remove_recorded_extension();
+    callback additional_type_changed(int);
+    callback supplementary_party_changed();
+    callback supp_authority_query_changed(string);
+    callback supp_authority_selected(string);
+    callback toggle_service_party(string);
+    callback open_docx(string);
+    callback open_pdf(string);
+
+    callback dialog_primary();
+    callback dialog_secondary();
+    callback dialog_cancel();
+    callback dismiss_message();
+    callback cancel_generation();
+    callback generation_tick();
+
+    // quick-fill helpers
+    callback transfer_guardian_phone();
+    callback transfer_child_phone();
+    callback transfer_linked_phone();
+    callback attorney_client_changed();
+    callback party_role_changed();
+    callback copy_guardian_address();
+    callback fill_attorney();
+    callback petition_type_changed();
+    callback report_result_changed();
+
+    // custom frameless window chrome
+    callback window_minimize();
+    callback window_toggle_maximize();
+    callback window_close();
+
+    // GitHub Releases updater & open-source links
+    callback check_updates();
+    callback auto_update_changed();
+    callback restart_for_update();
+    callback install_update();
+    callback cancel_update();
+    callback update_poll();
+    callback open_update_release();
+    callback open_github_repo();
+    callback open_slint_site();
+}

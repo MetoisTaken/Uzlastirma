@@ -1,0 +1,149 @@
+import { AppTheme } from "theme.slint";
+
+export global TooltipState {
+    in-out property <string> text: "";
+    in-out property <length> anchor-x: 0px;
+    in-out property <length> anchor-y: 0px;
+    in-out property <length> anchor-w: 0px;
+    in-out property <length> anchor-h: 0px;
+    in-out property <bool> active: false;
+    in-out property <bool> shown: false;
+    in-out property <int> seq: 0;
+    in-out property <duration> delay: 450ms;
+    in-out property <length> popup-x: 0px;
+    in-out property <length> popup-y: 0px;
+    in-out property <length> popup-w: 0px;
+    in-out property <length> popup-h: 0px;
+
+    public function request(tip: string, x: length, y: length, w: length, h: length) {
+        if (tip == "") {
+            self.clear();
+            return;
+        }
+        self.text = tip;
+        self.anchor-x = x;
+        self.anchor-y = y;
+        self.anchor-w = w;
+        self.anchor-h = h;
+        self.active = true;
+        self.shown = false;
+        self.seq += 1;
+    }
+
+    public function clear() {
+        self.active = false;
+        self.shown = false;
+    }
+
+    public function clear-if(tip: string) {
+        if (self.text == tip) {
+            self.active = false;
+            self.shown = false;
+        }
+    }
+}
+
+export component TipTrigger {
+    in property <string> text;
+    in property <bool> hovered;
+    in property <bool> focused;
+    in property <length> anchor-x;
+    in property <length> anchor-y;
+    in property <length> anchor-w;
+    in property <length> anchor-h;
+
+    property <bool> want: root.text != "" && (root.hovered || root.focused);
+
+    changed want => {
+        if (root.want) {
+            TooltipState.request(root.text, root.anchor-x, root.anchor-y, root.anchor-w, root.anchor-h);
+        } else {
+            TooltipState.clear-if(root.text);
+        }
+    }
+
+    changed text => {
+        if (root.want) {
+            TooltipState.request(root.text, root.anchor-x, root.anchor-y, root.anchor-w, root.anchor-h);
+        }
+    }
+}
+
+export component TooltipOverlay inherits Rectangle {
+    in property <length> window-width: 1366px;
+    in property <length> window-height: 860px;
+    in property <bool> suppressed: false;
+
+    property <length> pad-h: AppTheme.space-8;
+    property <length> pad-v: AppTheme.space-4;
+    property <length> margin: AppTheme.space-8;
+    property <length> max-box-w: max(80px, min(280px, root.window-width - 2 * root.margin));
+    property <length> box-w: min(root.max-box-w, tip-text.preferred-width + 2 * root.pad-h);
+    property <length> box-h: tip-text.preferred-height + 2 * root.pad-v;
+
+    // Dar yan menüdeki simge düğmelerinde sağa, diğerlerinde alta (sığmazsa üste) açılır.
+    property <bool> place-right: TooltipState.anchor-x + TooltipState.anchor-w <= 80px
+        && TooltipState.anchor-x + TooltipState.anchor-w + AppTheme.space-8 + root.box-w <= root.window-width - root.margin;
+    property <length> raw-x: root.place-right
+        ? TooltipState.anchor-x + TooltipState.anchor-w + AppTheme.space-8
+        : TooltipState.anchor-x + (TooltipState.anchor-w - root.box-w) / 2;
+    property <length> clamped-x: clamp(root.raw-x, root.margin, max(root.margin, root.window-width - root.box-w - root.margin));
+
+    property <length> below-y: TooltipState.anchor-y + TooltipState.anchor-h + AppTheme.space-4;
+    property <length> above-y: TooltipState.anchor-y - root.box-h - AppTheme.space-4;
+    property <length> raw-y: root.place-right
+        ? TooltipState.anchor-y + (TooltipState.anchor-h - root.box-h) / 2
+        : (root.below-y + root.box-h <= root.window-height - root.margin ? root.below-y : root.above-y);
+    property <length> clamped-y: clamp(root.raw-y, root.margin, max(root.margin, root.window-height - root.box-h - root.margin));
+
+    property <int> req-seq: TooltipState.seq;
+    changed req-seq => {
+        if (TooltipState.active && !root.suppressed) {
+            delay-timer.restart();
+        }
+    }
+    changed suppressed => {
+        if (root.suppressed) {
+            TooltipState.clear();
+        }
+    }
+
+    delay-timer := Timer {
+        interval: TooltipState.delay;
+        running: TooltipState.active && !TooltipState.shown && !root.suppressed;
+        triggered => {
+            TooltipState.popup-x = root.clamped-x;
+            TooltipState.popup-y = root.clamped-y;
+            TooltipState.popup-w = root.box-w;
+            TooltipState.popup-h = root.box-h;
+            TooltipState.shown = true;
+        }
+    }
+
+    x: root.clamped-x;
+    y: root.clamped-y;
+    width: root.box-w;
+    height: root.box-h;
+    z: 150;
+    visible: TooltipState.shown && TooltipState.text != "" && !root.suppressed;
+    background: AppTheme.surface;
+    border-radius: AppTheme.radius-8;
+    border-width: 1px;
+    border-color: AppTheme.line-strong;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: AppTheme.shadow;
+    accessible-role: none;
+
+    tip-text := Text {
+        x: root.pad-h;
+        y: root.pad-v;
+        width: root.box-w - 2 * root.pad-h;
+        text: TooltipState.text;
+        color: AppTheme.text;
+        font-size: AppTheme.font-12;
+        font-weight: 500;
+        wrap: word-wrap;
+        accessible-role: none;
+    }
+}

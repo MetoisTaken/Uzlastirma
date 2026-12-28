@@ -1,0 +1,265 @@
+import { SplitScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { AppIcon } from "../icons.slint";
+import { InputSupport } from "../inputs.slint";
+import { ActionButton, Card, FieldRow, TextField, AreaField, ComboField, SearchComboField, IconTile, HLine } from "../controls.slint";
+import { DateField } from "../calendar.slint";
+import { ViewState } from "../view_state.slint";
+
+export component CaseInfoScreen inherits SplitScroll {
+    main-min: 560px;
+    side-min: 320px;
+    in property <length> window-width;
+    in property <length> window-height;
+    property <length> identity-min: 180px;
+    property <length> identity-preferred: 190px;
+    property <length> page-width: min(root.visible-width, AppTheme.content-max) - 2 * root.page-pad;
+    property <length> columns-end: max(main-column.y + main-column.height, side-column.y + side-column.height);
+    main-end: ViewState.can_delete_case ? delete-card.y + delete-card.height : root.columns-end;
+    side-end: root.columns-end;
+
+    property <int> focus-tick: ViewState.focus_revision;
+    property <bool> focus-pending: false;
+    property <bool> scroll-pending: false;
+    property <string> focus-key: "";
+
+    init => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    changed focus-tick => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.focus-pending;
+        triggered => {
+            root.focus-pending = false;
+            root.start-focus();
+        }
+    }
+    Timer {
+        interval: 32ms;
+        running: root.scroll-pending;
+        triggered => {
+            root.scroll-pending = false;
+            root.scroll-to-focused();
+        }
+    }
+    function label-for(key: string) -> string {
+        if key == "AgencyName" { return "Adli kurum"; }
+        if key == "ConciliationNo" { return "Uzlaştırma numarası"; }
+        if key == "ActiveProcessNo" {
+            return ViewState.cf_process_type_index == 1 ? "Mahkeme Adı ve Esası" : "C. Başsavcılığı Soruşturma No";
+        }
+        if key == "OffenseSummary" { return "Suç / suçlar"; }
+        if key == "ProcessStartDateText" && !ViewState.is_case_closed { return "Sürecin başlangıcı"; }
+        if key == "AssignmentDateText" && !ViewState.is_case_closed { return "Görevlendirme tarihi"; }
+        if key == "DocumentsReceivedDateText" && !ViewState.is_case_closed { return "Belgelerin teslim tarihi"; }
+        return "";
+    }
+    function start-focus() {
+        let key = root.focus-key;
+        if (key == "" || ViewState.focus_field != key) { return; }
+        let label = root.label-for(key);
+        if (label != "") {
+            InputSupport.focus-label = label;
+            InputSupport.focus-revision = InputSupport.focus-revision + 1;
+            root.scroll-pending = true;
+            if ViewState.focus_field == key { ViewState.focus_field = ""; }
+        }
+        root.focus-key = "";
+    }
+    function scroll-to-focused() {
+        let y = InputSupport.focused-y;
+        let pos = y - root.absolute-position.y;
+        if (pos < 48px || pos > root.visible-height - 64px) {
+            let range = max(0px, root.content-height - root.visible-height);
+            let offset = y - root.absolute-position.y - root.content-y;
+            root.content-y = clamp(-offset + AppTheme.space-24 + AppTheme.space-16, -range, 0px);
+        }
+    }
+
+    vertical-stretch: 1;
+    FlexboxLayout {
+        height: root.canvas-height;
+        cross-axis-line-alignment: start;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-16;
+        spacing: AppTheme.space-16;
+        alignment: stretch;
+        cross-axis-alignment: start;
+        flex-wrap: wrap;
+        // left column
+        main-column := VerticalLayout {
+            spacing: AppTheme.space-16;
+            width: root.main-width;
+            Card {
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    padding: AppTheme.space-24;
+                    padding-bottom: AppTheme.space-16;
+                    spacing: AppTheme.space-8;
+                    HorizontalLayout {
+                        padding-bottom: AppTheme.space-4;
+                        spacing: AppTheme.space-12;
+                        cross-axis-alignment: center;
+                        IconTile { icon: "file"; box: AppTheme.icon-34; }
+                        Text { text: "Dosya bilgileri"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                    }
+                    if ViewState.case_closed_reason != "" : Text {
+                        text: ViewState.case_closed_reason;
+                        color: AppTheme.text-2;
+                        font-size: AppTheme.font-14;
+                        wrap: word-wrap;
+                    }
+                    FieldRow {
+                        agency-field := SearchComboField {
+                            horizontal-stretch: 1;
+                            min-width: root.identity-min;
+                            pref-w: root.identity-preferred;
+                            label: "Adli kurum";
+                            placeholder: "Adli kurum seçin";
+                            search-placeholder: "İl, ilçe veya adliye ara…";
+                            suggestions: ViewState.agency_suggestions;
+                            footer-text: ViewState.agency_suggestion_footer;
+                            viewport-width: root.window-width;
+                            viewport-height: root.window-height;
+                            value <=> ViewState.cf_agency_name;
+                            error: ViewState.err_agency;
+                            required: true;
+                            read-only: ViewState.is_case_closed;
+                            query-changed(query) => { ViewState.agency_query_changed(query); }
+                            selected(value) => { ViewState.err_agency = ""; ViewState.agency_selected(value); }
+                        }
+                        conciliation-field := TextField {
+                            horizontal-stretch: 1;
+                            min-width: root.identity-min;
+                            pref-w: root.identity-preferred;
+                            label: "Uzlaştırma numarası";
+                            placeholder: "Örn. 2026/123";
+                            value <=> ViewState.cf_conciliation_no;
+                            error: ViewState.err_conciliation;
+                            required: true;
+                            read-only: ViewState.is_case_closed;
+                            edited(v) => { ViewState.err_conciliation = ""; ViewState.check_dirty(); }
+                        }
+                    }
+                    FieldRow {
+                        process-type-field := ComboField {
+                            horizontal-stretch: 1;
+                            min-width: root.identity-min;
+                            pref-w: root.identity-preferred;
+                            label: "Dosya türü";
+                            options: ["Soruşturma", "Kovuşturma"];
+                            current <=> ViewState.cf_process_type_index;
+                            read-only: ViewState.is_case_closed;
+                            selected(value) => { ViewState.process_type_changed(ViewState.cf_process_type_index); }
+                        }
+                        process-field := TextField {
+                            horizontal-stretch: 1;
+                            min-width: root.identity-min;
+                            pref-w: root.identity-preferred;
+                            label: ViewState.cf_process_type_index == 1 ? "Mahkeme Adı ve Esası" : "C. Başsavcılığı Soruşturma No";
+                            placeholder: ViewState.cf_process_type_index == 1 ? "Örn. İstanbul 10. Ağır Ceza Mah. 2026/584" : "Yıl / numara";
+                            value <=> ViewState.cf_process_no;
+                            error: ViewState.err_process_no;
+                            required: true;
+                            read-only: ViewState.is_case_closed;
+                            edited(v) => { ViewState.err_process_no = ""; ViewState.check_dirty(); }
+                        }
+                    }
+                    offense-field := AreaField {
+                        label: "Suç / suçlar";
+                        pref-w: 320px;
+                        area-height: 70px;
+                        value <=> ViewState.cf_offense_summary;
+                        placeholder: "Dosyadaki suç bilgileri";
+                        error: ViewState.err_offense;
+                        required: true;
+                        read-only: ViewState.is_case_closed;
+                        edited(v) => { ViewState.err_offense = ""; ViewState.check_dirty(); }
+                    }
+                }
+            }
+        }
+        side-column := Card {
+            width: root.side-width;
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                padding-bottom: AppTheme.space-16;
+                spacing: AppTheme.space-8;
+                HorizontalLayout {
+                    padding-bottom: AppTheme.space-4;
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile { icon: "calendar"; box: AppTheme.icon-34; }
+                    Text { text: "Tarihler ve süre takibi"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                }
+                FieldRow {
+                    assignment-slot := VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        preferred-width: 170px;
+                        if ViewState.is_case_closed : TextField { horizontal-stretch: 1; pref-w: 170px; label: "Görevlendirme tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.cf_assignment_date; error: ViewState.err_assignment_date; read-only: true; }
+                        if !ViewState.is_case_closed : DateField { horizontal-stretch: 1; pref-w: 170px; label: "Görevlendirme tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.cf_assignment_date; error: ViewState.err_assignment_date; picker-date: ViewState.cal_cf_assignment; today-date: ViewState.today_date; viewport-width: root.window-width; viewport-height: root.window-height; edited(v) => { ViewState.live_edited("case.assignment_date", v); } }
+                    }
+                    received-slot := VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        preferred-width: 170px;
+                        if ViewState.is_case_closed : TextField { horizontal-stretch: 1; pref-w: 170px; label: "Belgelerin teslim tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.cf_received_date; error: ViewState.err_received_date; read-only: true; }
+                        if !ViewState.is_case_closed : DateField { horizontal-stretch: 1; pref-w: 170px; label: "Belgelerin teslim tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.cf_received_date; error: ViewState.err_received_date; picker-date: ViewState.cal_cf_received; today-date: ViewState.today_date; viewport-width: root.window-width; viewport-height: root.window-height; edited(v) => { ViewState.live_edited("case.received_date", v); } }
+                    }
+                    start-slot := VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 150px;
+                        preferred-width: 170px;
+                        if ViewState.is_case_closed : TextField { horizontal-stretch: 1; pref-w: 170px; label: "Sürecin başlangıcı"; placeholder: "gg.aa.yyyy"; value <=> ViewState.cf_start_date; error: ViewState.err_start_date; required: true; read-only: true; }
+                        if !ViewState.is_case_closed : DateField { horizontal-stretch: 1; pref-w: 170px; label: "Sürecin başlangıcı"; placeholder: "gg.aa.yyyy"; value <=> ViewState.cf_start_date; error: ViewState.err_start_date; required: true; picker-date: ViewState.cal_cf_start; today-date: ViewState.today_date; viewport-width: root.window-width; viewport-height: root.window-height; edited(v) => { ViewState.live_edited("case.start_date", v); } }
+                    }
+                }
+                if ViewState.deadline_summary != "" : HorizontalLayout {
+                    padding-top: AppTheme.space-4;
+                    spacing: AppTheme.space-8;
+                    cross-axis-alignment: center;
+                    AppIcon { name: "clock"; size: 15px; tint: AppTheme.accent-text; }
+                    Text { text: ViewState.deadline_summary; color: AppTheme.text; font-size: AppTheme.font-14; font-weight: 600; vertical-alignment: center; wrap: word-wrap; }
+                }
+            }
+        }
+    }
+
+    delete-card := Card {
+        visible: ViewState.can_delete_case;
+        x: (root.visible-width - self.width) / 2;
+        y: root.columns-end + AppTheme.space-16;
+        width: root.page-width;
+        height: delete-body.preferred-height;
+        delete-body := VerticalLayout {
+            padding: AppTheme.space-24;
+            HorizontalLayout {
+                spacing: AppTheme.space-12;
+                cross-axis-alignment: center;
+                IconTile { icon: "trash"; box: AppTheme.icon-34; bg: AppTheme.danger-bg; tint: AppTheme.danger-text; }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: AppTheme.space-4;
+                    Text { text: "Dosyayı sil"; color: AppTheme.text; font-size: AppTheme.font-14; font-weight: 600; }
+                    Text { text: "Yalnız kaydı veya kaydı belgeleriyle birlikte silebilirsiniz. Bu işlem geri alınamaz."; color: AppTheme.text-2; font-size: AppTheme.font-12; wrap: word-wrap; }
+                }
+                ActionButton { label: "Dosyayı sil"; icon: "trash"; danger: true; clicked => { ViewState.delete_case(); } }
+            }
+        }
+    }
+}

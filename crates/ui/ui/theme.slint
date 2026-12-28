@@ -1,0 +1,176 @@
+
+
+export global AppTheme {
+    out property <length> font-12: 12px;
+    out property <length> font-14: 14px;
+    out property <length> font-16: 16px;
+    out property <length> font-18: 18px;
+    out property <length> font-24: 24px;
+    out property <length> radius-4: 4px;
+    out property <length> radius-8: 8px;
+    out property <length> radius-12: 12px;
+    out property <length> space-4: 4px;
+    out property <length> space-8: 8px;
+    out property <length> space-12: 12px;
+    out property <length> space-16: 16px;
+    out property <length> space-24: 24px;
+    out property <length> icon-34: 34px;
+    out property <length> icon-40: 40px;
+    out property <length> input-height: 40px;
+    out property <length> label-height: 20px;
+    out property <length> field-message-height: 16px;
+    out property <length> content-max: 1280px;
+    out property <length> date-max: 200px;
+    out property <length> contact-max: 220px;
+    out property <length> iban-max: 420px;
+    out property <length> caps-tracking: 0.9px;
+
+    // surfaces
+    in-out property <color> canvas: #0f1117;
+    in-out property <color> canvas_top: #141822;
+    in-out property <color> sidebar: #12141c;
+    in-out property <color> surface: #181b25;
+    in-out property <color> surface-2: #1f232f;
+    in-out property <color> surface-3: #282d3a;
+    in-out property <color> line: #2e3340;
+    in-out property <color> line-strong: #424858;
+    // text
+    in-out property <color> text: #eef2f8;
+    in-out property <color> text-2: #b1b9ca;
+    in-out property <color> text-3: #8f98aa;
+    in-out property <color> on-accent: #ffffff;
+    in-out property <color> on-danger: #ffffff;
+    // accent (derived from the Windows accent color)
+    in-out property <color> accent: #8e3aa7;
+    in-out property <color> accent-focus: #b679c8;
+    in-out property <color> accent-hover: #a348b9;
+    in-out property <color> accent-pressed: #752f89;
+    in-out property <color> accent-text: #cf8fe2;
+    in-out property <color> accent-soft: #2f2338;
+    in-out property <color> accent-soft-hover: #3a2a46;
+    in-out property <color> accent-line: #6f3f85;
+    // interaction
+    in-out property <color> hover: #282c38;
+    in-out property <color> pressed: #323746;
+    in-out property <color> overlay: #96000000;
+    in-out property <color> shadow: #80000000;
+    in-out property <color> disabled-bg: #2a2e3a;
+    in-out property <color> disabled-text: #929aab;
+    in-out property <color> input-line: #818b9d;
+    // status
+    in-out property <color> success-bg: #17302a;
+    in-out property <color> success-text: #6ee7b7;
+    in-out property <color> warning-bg: #382b11;
+    in-out property <color> warning-text: #fcd34d;
+    in-out property <color> warning-line: #6e541e;
+    in-out property <color> danger: #f87171;
+    in-out property <color> danger-bg: #3a1d22;
+    in-out property <color> danger-text: #fca5a5;
+    in-out property <color> danger-line: #803c44;
+    in-out property <color> danger-hover: #4a242a;
+    in-out property <color> danger-fill: #b32632;
+    in-out property <color> danger-fill-hover: #a31f2d;
+    in-out property <color> danger-fill-pressed: #8c1824;
+    in-out property <color> extension-bg: #1c2d46;
+    in-out property <color> extension-text: #93c5fd;
+    in-out property <color> closed-bg: #242834;
+    in-out property <color> closed-text: #9aa4b5;
+    in-out property <color> overdue-bg: #3a1d22;
+    in-out property <color> overdue-text: #fca5a5;
+    in-out property <color> party-bg: #1f232f;
+    // brand + flags
+    in-out property <color> brand-a: #a03bb8;
+    in-out property <color> brand-b: #d08fe0;
+    in-out property <bool> dark: true;
+    in-out property <bool> motion: true;
+    callback system_theme_changed();
+}
+
+export struct PartyPreview { id: string, name: string, role: string }
+export struct PeopleColumn { people: [PartyPreview], offset: int }
+export struct PersonField { label: string, value: string, identity: bool }
+
+export struct CaseRow {
+    id: string,
+    agency: string,
+    conciliation_no: string,
+    offense: string,
+    status_text: string,
+    days_text: string,
+    process_no_text: string,
+    extension_badge: string,
+    is_open: bool,
+    is_trashed: bool,
+    is_overdue: bool,
+    is_due_soon: bool,
+    has_extensions: bool,
+    parties_text: string,
+    groups: [PeopleColumn],
+    person-count: int,
+    lines: int,
+    deadline_hint: string,
+}
+
+export struct PartyRow {
+    id: string,
+    full_name: string,
+    role_text: string,
+    linked: bool,
+}
+
+export struct DocRow {
+    id: string,
+    display_name: string,
+    file_name: string,
+    created_text: string,
+    has_word: bool,
+    has_pdf: bool,
+}
+
+export struct BackupRow {
+    path: string,
+    file_name: string,
+    title: string,
+    created_text: string,
+    size_text: string,
+    is_unreadable: bool,
+}
+
+export struct OptionRow {
+    id: string,
+    label: string,
+    selected: bool,
+}
+
+export struct AgencyOptionRow {
+    name: string,
+    detail: string,
+    is_custom: bool,
+}
+
+export struct ChartBarRow {
+    label: string,
+    value_text: string,
+    secondary_text: string,
+    ratio: float,
+}
+
+export struct OutcomeRow {
+    label: string,
+    count_text: string,
+    percent_text: string,
+    ratio: float,
+    tone: string,
+}
+
+export struct DisbursementRow {
+    case_id: string,
+    date_text: string,
+    agency: string,
+    dosya_no: string,
+    fee_text: string,
+    tax_text: string,
+    net_text: string,
+    status_text: string,
+    is_ready: bool,
+}

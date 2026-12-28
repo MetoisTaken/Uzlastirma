@@ -1,0 +1,312 @@
+import { PersonInfo, PersonOverlay } from "person_info.slint";
+export { PersonInfo } from "person_info.slint";
+import { Palette } from "std-widgets.slint";
+import { AppTheme } from "theme.slint";
+export { AppTheme, PartyPreview, PersonField, PeopleColumn, CaseRow, PartyRow, DocRow, BackupRow, OptionRow, ChartBarRow, OutcomeRow, DisbursementRow } from "theme.slint";
+import { IconAlert } from "icons.slint";
+import { HLine } from "controls.slint";
+import { InputSupport } from "inputs.slint";
+export { InputSupport } from "inputs.slint";
+import { ViewState } from "view_state.slint";
+export { ViewState } from "view_state.slint";
+import { TooltipState, TooltipOverlay } from "tooltip.slint";
+export { TooltipState } from "tooltip.slint";
+import { Sidebar } from "screens/sidebar.slint";
+import { RecoveryScreen } from "screens/recovery.slint";
+import { WelcomeScreen } from "screens/welcome.slint";
+import { ProfileScreen } from "screens/profile.slint";
+import { DashboardScreen } from "screens/dashboard.slint";
+import { AnalyticsScreen } from "screens/analytics.slint";
+import { BackupScreen } from "screens/backup.slint";
+import { AboutScreen } from "screens/about.slint";
+import { CaseInfoScreen } from "editor/case_info.slint";
+import { PartiesScreen } from "editor/parties.slint";
+import { OffersScreen } from "editor/offers.slint";
+import { AdditionalScreen } from "editor/additional.slint";
+import { ReportScreen } from "editor/report.slint";
+import { EditorHeader, EditorTabs } from "editor/header.slint";
+import { StatusArea, DialogOverlay } from "overlays.slint";
+import { WindowTitleBar } from "titlebar.slint";
+
+export component MainWindow inherits Window {
+    title: "Uzlaştırma Programı";
+    icon: ViewState.app_icon;
+    no-frame: true;
+    resize-border-width: ViewState.window_maximized ? 0px : 6px;
+    background: AppTheme.canvas;
+    default-font-family: "Segoe UI";
+    default-font-size: AppTheme.font-14;
+    min-width: 640px;
+    min-height: 420px;
+    forward-focus: shortcut-scope;
+    init => { InputSupport.window-height = root.height; shortcut-scope.focus(); }
+    changed height => { InputSupport.window-height = root.height; PersonInfo.close(); }
+    changed width => { PersonInfo.close(); }
+    in-out property <ColorScheme> widget_color_scheme <=> Palette.color-scheme;
+
+    // Responsive metrics: compact icon rail on narrower windows, full sidebar on wide ones.
+    // The 1200px switch keeps the editor two-column layout stable across the breakpoint.
+    property <bool> nav-compact: root.width < 1200px;
+    property <bool> header-compact: root.width < 820px;
+    property <length> side-w: root.nav-compact ? 72px : 232px;
+    property <length> page-pad: root.width < 760px ? AppTheme.space-16 : AppTheme.space-24;
+
+    // Başlık ve sekmeler, ortalanan içerikle aynı sol kenardan başlar.
+    property <length> header-pad: root.page-pad + max(0px, (root.width - root.side-w - AppTheme.content-max) / 2);
+
+    property <string> screen-title: ViewState.is_about ? "Ayarlar ve hakkında"
+        : ViewState.is_data_error ? "Kurtarma"
+        : ViewState.is_welcome ? "Hoş Geldiniz"
+        : ViewState.is_editor ? ViewState.case_title
+        : ViewState.is_profile ? "Uzlaştırmacı Profili"
+        : ViewState.is_analytics ? "Analiz & Reddiyat"
+        : ViewState.is_backup ? "Yedekleme" : "Anasayfa";
+
+    // Onay penceresi açılınca odağı kendisi alır; kapanınca kısayollar yeniden çalışır.
+    property <bool> dialog-visible: ViewState.dialog_visible;
+    changed dialog-visible => {
+        PersonInfo.close();
+        if (!root.dialog-visible) {
+            shortcut-scope.focus();
+        }
+    }
+    // Ekran veya sekme değiştiğinde önceki ekrandaki odak silinse bile kısayollar çalışmaya devam eder.
+    property <string> active-view: ViewState.is_about ? "about"
+        : ViewState.is_welcome ? "welcome"
+        : ViewState.is_editor ? "editor:" + ViewState.selected_tab
+        : ViewState.is_profile ? "profile"
+        : ViewState.is_analytics ? "analytics"
+        : ViewState.is_backup ? "backup"
+        : ViewState.is_data_error ? "error" : "dashboard";
+    changed active-view => {
+        PersonInfo.close();
+        TooltipState.clear();
+        if (!ViewState.dialog_visible && !ViewState.focus_search_on_open) {
+            shortcut-scope.focus();
+        }
+    }
+    // Ekrandan kalkan düğmelerden sonra (kapat/yeniden aç) kısayollar susmaz.
+    property <bool> case-closed: ViewState.is_case_closed;
+    changed case-closed => {
+        if (!ViewState.dialog_visible) {
+            shortcut-scope.focus();
+        }
+    }
+
+    shortcut-scope := FocusScope {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            ViewState.record_activity();
+            if event.text == Key.Escape && PersonInfo.shown { PersonInfo.close(); return accept; }
+            if (ViewState.dialog_visible) {
+                return reject;
+            }
+            // AltGr Windows'ta Control+Alt olarak gelir; yalnız saf Ctrl kısayolları yakalanır.
+            let pure-ctrl = event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta && !event.modifiers.shift;
+            let no-mod = !event.modifiers.control && !event.modifiers.alt && !event.modifiers.meta && !event.modifiers.shift;
+            if (pure-ctrl) {
+                let key = event.text.to-lowercase();
+                if (key == "s") {
+                    if (ViewState.is_editor) {
+                        TooltipState.clear();
+                        ViewState.save_case();
+                        return accept;
+                    }
+                    if (ViewState.is_profile) {
+                        TooltipState.clear();
+                        ViewState.save_profile();
+                        return accept;
+                    }
+                    return reject;
+                }
+                if (key == "n" && !ViewState.is_data_error) {
+                    TooltipState.clear();
+                    ViewState.new_case();
+                    return accept;
+                }
+                if (key == "f" && !ViewState.is_data_error) {
+                    TooltipState.clear();
+                    ViewState.focus_search();
+                    return accept;
+                }
+                if (ViewState.is_editor) {
+                    if (event.text == "1") { TooltipState.clear(); ViewState.tab_changed(0); return accept; }
+                    if (event.text == "2") { TooltipState.clear(); ViewState.tab_changed(1); return accept; }
+                    if (event.text == "3") { TooltipState.clear(); ViewState.tab_changed(2); return accept; }
+                    if (event.text == "4") { TooltipState.clear(); ViewState.tab_changed(3); return accept; }
+                    if (event.text == "5") { TooltipState.clear(); ViewState.tab_changed(4); return accept; }
+                }
+            }
+            if (no-mod && event.text == Key.F1) {
+                TooltipState.clear();
+                ViewState.open_about();
+                return accept;
+            }
+            if (no-mod && event.text == Key.Escape) {
+                TooltipState.clear();
+                if (ViewState.is_about) {
+                    ViewState.close_about();
+                    return accept;
+                }
+                if (ViewState.is_editor) {
+                    ViewState.home();
+                    return accept;
+                }
+                if (ViewState.is_profile && ViewState.can_profile_back) {
+                    ViewState.profile_back();
+                    return accept;
+                }
+                if (ViewState.is_backup) {
+                    ViewState.home();
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 100%;
+        background: @linear-gradient(180deg, AppTheme.canvas-top 0%, AppTheme.canvas 58%, AppTheme.canvas 100%);
+        border-width: ViewState.window_maximized ? 0px : 1phx;
+        border-color: ViewState.window_focused ? AppTheme.line-strong : AppTheme.line;
+
+        VerticalLayout {
+            padding: ViewState.window_maximized ? 0px : 1phx;
+            spacing: 0px;
+
+            WindowTitleBar {
+                nav-compact: root.nav-compact;
+                side-w: root.side-w;
+                screen-title: root.screen-title;
+                show-dirty-dot: ViewState.is_editor && ViewState.is_case_dirty;
+            }
+
+            Rectangle {
+                vertical-stretch: 1;
+                background: transparent;
+
+                HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    spacing: 0px;
+
+                    Sidebar {
+                        nav-compact: root.nav-compact;
+                        side-w: root.side-w;
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 0px;
+
+                        if ViewState.storage_warning != "" : Rectangle {
+                            height: banner-row.preferred-height + 20px;
+                            background: AppTheme.warning-bg;
+                            banner-row := HorizontalLayout {
+                                x: 14px;
+                                y: 10px;
+                                width: parent.width - 28px;
+                                spacing: AppTheme.space-12;
+                                cross-axis-alignment: start;
+                                IconAlert { size: 18px; tint: AppTheme.warning-text; }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: AppTheme.space-4;
+                                    Text { text: ViewState.storage_warning; color: AppTheme.warning-text; font-weight: 600; font-size: AppTheme.font-14; wrap: word-wrap; }
+                                    Text { text: "Erişim geri gelene kadar kayıt ve belge işlemleri durduruldu. Tamamlanmayan işlemler otomatik tekrarlanmaz."; color: AppTheme.warning-text; font-size: AppTheme.font-12; wrap: word-wrap; }
+                                }
+                            }
+                        }
+
+                        if ViewState.is_data_error : RecoveryScreen {
+                            page-pad: root.page-pad;
+                        }
+                        if ViewState.is_welcome : WelcomeScreen {
+                            page-pad: root.page-pad;
+                        }
+                        if ViewState.is_profile : ProfileScreen {
+                            page-pad: root.page-pad;
+                        }
+                        if ViewState.is_dashboard : DashboardScreen {
+                            page-pad: root.page-pad;
+                        }
+                        if ViewState.is_analytics : AnalyticsScreen {
+                            page-pad: root.page-pad;
+                        }
+                        if ViewState.is_backup : BackupScreen {
+                            page-pad: root.page-pad;
+                        }
+                        if ViewState.is_about : AboutScreen {
+                            page-pad: root.page-pad;
+                        }
+
+                        if ViewState.is_editor : VerticalLayout {
+                            spacing: 0px;
+                            EditorHeader {
+                                page-pad: root.header-pad;
+                                compact: root.header-compact;
+                            }
+                            EditorTabs {
+                                page-pad: root.header-pad;
+                                compact: root.header-compact;
+                            }
+                            HLine { }
+
+                            if ViewState.selected_tab == 0 : CaseInfoScreen {
+                                page-pad: root.page-pad;
+                                window-width: root.width;
+                                window-height: root.height;
+                            }
+                            if ViewState.selected_tab == 1 : PartiesScreen {
+                                page-pad: root.page-pad;
+                                window-width: root.width;
+                                window-height: root.height;
+                            }
+                            if ViewState.selected_tab == 2 : OffersScreen {
+                                page-pad: root.page-pad;
+                            }
+                            if ViewState.selected_tab == 3 : AdditionalScreen {
+                                page-pad: root.page-pad;
+                                window-width: root.width;
+                                window-height: root.height;
+                            }
+                            if ViewState.selected_tab == 4 : ReportScreen {
+                                window-width: root.width;
+                                window-height: root.height;
+                                page-pad: root.page-pad;
+                            }
+                        }
+
+                        StatusArea {
+                            available: root.width - root.side-w - 2 * root.page-pad;
+                            focus-lost => {
+                                if (!ViewState.dialog_visible) {
+                                    shortcut-scope.focus();
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Onay kutusu yalnızca içerik/menü alanını örter; üst başlık çubuğu taşınabilir kalır.
+                DialogOverlay { }
+            }
+        }
+
+        TooltipOverlay {
+            window-width: root.width;
+            window-height: root.height;
+            suppressed: ViewState.dialog_visible;
+        }
+        PersonOverlay { window-width: root.width; window-height: root.height; }
+    }
+    }
+}

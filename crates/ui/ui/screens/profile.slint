@@ -1,0 +1,148 @@
+import { AppInput, InputSupport } from "../inputs.slint";
+import { AppScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { ActionButton, Card, Field, FieldRow, TextField, AreaField, IconTile, HLine } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+export component ProfileScreen inherits AppScroll {
+    in property <length> page-pad;
+    property <length> form-width: min(root.visible-width, AppTheme.content-max) - 2 * (root.page-pad + AppTheme.space-24);
+    property <int> columns: root.form-width >= 3 * 220px + 2 * AppTheme.space-16 ? 3 : 2;
+    property <length> column-width: max(200px, (root.form-width - (root.columns - 1) * AppTheme.space-16) / root.columns - 1px);
+    property <int> focus-tick: ViewState.focus_revision;
+    property <bool> focus-pending: false;
+    property <bool> scroll-pending: false;
+    property <string> focus-key: "";
+
+    init => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    changed focus-tick => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.focus-pending;
+        triggered => {
+            root.focus-pending = false;
+            root.start-focus();
+        }
+    }
+    Timer {
+        interval: 32ms;
+        running: root.scroll-pending;
+        triggered => {
+            root.scroll-pending = false;
+            root.scroll-to-focused();
+        }
+    }
+    function label-for(key: string) -> string {
+        if key == "FullName" { return "Ad ve soyad"; }
+        if key == "TcKimlikNo" { return "T.C. kimlik numarası"; }
+        if key == "RegistryNo" { return "Uzlaştırmacı sicil numarası"; }
+        if key == "Phone" { return "Telefon"; }
+        if key == "Iban" { return "IBAN"; }
+        return "";
+    }
+    function start-focus() {
+        let key = root.focus-key;
+        if (key == "" || ViewState.focus_field != key) { return; }
+        let label = root.label-for(key);
+        if (label != "") {
+            InputSupport.focus-label = label;
+            InputSupport.focus-revision = InputSupport.focus-revision + 1;
+            root.scroll-pending = true;
+            if ViewState.focus_field == key { ViewState.focus_field = ""; }
+        }
+        root.focus-key = "";
+    }
+    function scroll-to-focused() {
+        let y = InputSupport.focused-y;
+        let pos = y - root.absolute-position.y;
+        if (pos < 48px || pos > root.visible-height - 64px) {
+            let range = max(0px, root.content-height - root.visible-height);
+            let offset = y - root.absolute-position.y - root.content-y;
+            root.content-y = clamp(-offset + AppTheme.space-24 + AppTheme.space-16, -range, 0px);
+        }
+    }
+
+    vertical-stretch: 1;
+    VerticalLayout {
+        height: self.preferred-height;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-24;
+        padding-bottom: AppTheme.space-24;
+        spacing: AppTheme.space-16;
+        VerticalLayout {
+            spacing: AppTheme.space-4;
+            Text { text: "Uzlaştırmacı Profili"; color: AppTheme.text; font-size: AppTheme.font-24; font-weight: 700; overflow: elide; }
+            Text {
+                text: ViewState.can_profile_back ? "Bilgilerinizi güncelleyin; belgelerde ve tekliflerde bu bilgiler kullanılır." : "Belgelerde kullanılacak kimlik ve iletişim bilgilerinizi girin. İsterseniz sol menüden UYAP'a bağlanarak da doldurabilirsiniz.";
+                color: AppTheme.text-2;
+                font-size: AppTheme.font-14;
+                wrap: word-wrap;
+            }
+        }
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-8;
+                HorizontalLayout {
+                    padding-bottom: AppTheme.space-8;
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile { icon: "user"; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: AppTheme.space-4;
+                        Text { text: "Kimlik ve iletişim"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                        Text { text: "Yıldızlı (*) alanlar zorunludur; belgelerde imza ve iletişim bilgisi olarak kullanılır."; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    }
+                }
+                HLine { }
+                FieldRow {
+                    padding-top: AppTheme.space-8;
+                    full-name-field := TextField { horizontal-stretch: 1; min-width: 200px; pref-w: root.column-width; label: "Ad ve soyad"; placeholder: "Adınız ve soyadınız"; value <=> ViewState.pf_full_name; error: ViewState.err_full_name; required: true; edited(v) => { ViewState.err_full_name = ""; } }
+                    tc-field := TextField { horizontal-stretch: 1; min-width: 200px; pref-w: root.column-width; label: "T.C. kimlik numarası"; placeholder: "11 haneli kimlik numarası"; value <=> ViewState.pf_tc_kimlik_no; error: ViewState.err_tc_kimlik_no; masked: true; required: true; edited(v) => { ViewState.live_edited("profile.tckn", v); } }
+                    registry-field := TextField { horizontal-stretch: 1; min-width: 200px; pref-w: root.column-width; label: "Uzlaştırmacı sicil numarası"; placeholder: "Sicil numaranız"; value <=> ViewState.pf_registry_no; error: ViewState.err_registry_no; required: true; edited(v) => { ViewState.err_registry_no = ""; } }
+                    phone-field := TextField { horizontal-stretch: 1; min-width: 200px; pref-w: root.column-width; label: "Telefon"; placeholder: "Örn. 0532 123 45 67"; value <=> ViewState.pf_phone; error: ViewState.err_phone; masked: true; edited(v) => { ViewState.live_edited("profile.phone", v); } }
+                    TextField { horizontal-stretch: 1; min-width: 200px; pref-w: root.column-width; label: "E-posta adresi"; placeholder: "Örn. ad@eposta.com"; value <=> ViewState.pf_email; }
+                    TextField { horizontal-stretch: 1; min-width: 200px; pref-w: root.column-width; label: "Banka / şube"; placeholder: "Banka ve şube adı"; value <=> ViewState.pf_bank_name; }
+                }
+                iban-field := Field {
+                    label: "IBAN";
+                    error: ViewState.err_iban;
+                    hint: "TR + 24 hane; yazarken 4'lü gruplara ayrılır.";
+                    AppInput {
+                        label: "IBAN";
+                        error: ViewState.err_iban;
+                        masked: true;
+                        text <=> ViewState.pf_iban;
+                        placeholder-text: "Örn. TR12 3456 7890 1234 5678 9012 34";
+                        edited(value) => { ViewState.live_edited("profile.iban", value); }
+                    }
+                }
+                AreaField { label: "Adres"; pref-w: 400px; value <=> ViewState.pf_address; placeholder: "Açık adresiniz"; }
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    alignment: start;
+                    if ViewState.can_profile_back : ActionButton { label: "Geri"; icon: "back"; subtle: true; clicked => { ViewState.profile_back(); } }
+                    if ViewState.can_return_welcome : ActionButton { label: "Kurulum seçimine dön"; icon: "back"; subtle: true; clicked => { ViewState.return_to_welcome(); } }
+                    ActionButton { label: "Profili kaydet"; icon: "save"; primary: true; clicked => { ViewState.save_profile(); } }
+                }
+            }
+        }
+    }
+}

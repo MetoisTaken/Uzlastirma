@@ -1,0 +1,72 @@
+import { AppScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { ActionButton, Card, IconTile, DocHistoryItem, Panel } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+export component OffersScreen inherits AppScroll {
+    in property <length> page-pad;
+
+    vertical-stretch: 1;
+    VerticalLayout {
+        height: self.preferred-height;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-16;
+        padding-bottom: AppTheme.space-24;
+        spacing: AppTheme.space-16;
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-12;
+                FlexboxLayout {
+                    spacing: AppTheme.space-12;
+                    alignment: stretch;
+                    cross-axis-alignment: center;
+                    flex-wrap: wrap;
+                    IconTile { icon: "file-check"; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        min-width: 220px;
+                        spacing: AppTheme.space-4;
+                        Text { text: "Uzlaştırma teklifleri"; color: AppTheme.text; font-size: AppTheme.font-18; font-weight: 600; }
+                        Text { text: "Teklif alacak her kişi için ayrı Word ve PDF belgesi hazırlanır."; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    }
+                    ActionButton { label: "Teklifleri oluştur"; icon: "file-check"; primary: true; enabled: !ViewState.is_case_closed && !ViewState.generation_active; clicked => { ViewState.generate_offers(); } }
+                }
+                if ViewState.case_closed_reason != "" : Text {
+                    text: ViewState.case_closed_reason;
+                    color: AppTheme.text-3;
+                    font-size: AppTheme.font-12;
+                }
+            }
+        }
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-8;
+                Text { text: "Oluşturulan teklif formları"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                if ViewState.offer_docs.length == 0 : Panel {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: AppTheme.space-24;
+                        spacing: AppTheme.space-4;
+                        alignment: center;
+                        Text { text: "Bu dosya için açılabilir teklif formu yok"; color: AppTheme.text-2; font-size: AppTheme.font-14; font-weight: 600; horizontal-alignment: center; }
+                        Text { text: "Teklifleri oluşturduğunuzda belgeler burada listelenir."; color: AppTheme.text-3; font-size: AppTheme.font-12; horizontal-alignment: center; }
+                    }
+                }
+                for doc in ViewState.offer_docs : DocHistoryItem {
+                    doc_row: doc;
+                    compact: false;
+                    open_docx => { ViewState.open_docx(doc.id); }
+                    open_pdf => { ViewState.open_pdf(doc.id); }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,157 @@
+import { AppTheme, PersonField } from "theme.slint";
+import { AppScroll } from "scroll.slint";
+import { ActionButton, HLine } from "controls.slint";
+import { TooltipState } from "tooltip.slint";
+
+export global PersonInfo {
+    callback identity-for-copy(string, string) -> string;
+    callback lookup(string, string) -> [PersonField];
+    in-out property <[PersonField]> fields;
+    in-out property <string> person-id;
+    in-out property <string> case-id;
+    in-out property <bool> over-source;
+    in-out property <bool> shown;
+    in-out property <length> anchor-x;
+    in-out property <length> anchor-y;
+    in-out property <length> anchor-w;
+    in-out property <length> anchor-h;
+    in-out property <int> revision;
+    in-out property <int> copied: -1;
+    public function close() {
+        self.shown = false;
+        self.over-source = false;
+        self.person-id = "";
+        self.fields = [];
+        self.copied = -1;
+    }
+}
+
+export component PersonTrigger {
+    x: 0px;
+    y: 0px;
+    width: 100%;
+    height: 100%;
+    in property <bool> hovered;
+    in property <string> case-id;
+    in property <string> person-id;
+    property <string> target: hovered ? person-id : "";
+    property <string> previous;
+    changed target => {
+        if root.target != "" {
+            if PersonInfo.person-id != root.target || PersonInfo.case-id != root.case-id {
+                PersonInfo.close();
+                PersonInfo.person-id = root.target;
+                PersonInfo.case-id = root.case-id;
+                PersonInfo.anchor-x = root.absolute-position.x;
+                PersonInfo.anchor-y = root.absolute-position.y;
+                PersonInfo.anchor-w = root.width;
+                PersonInfo.anchor-h = root.height;
+                PersonInfo.revision += 1;
+            }
+            PersonInfo.over-source = true;
+        } else if PersonInfo.person-id == root.previous {
+            PersonInfo.over-source = false;
+        }
+        root.previous = root.target;
+    }
+}
+
+export component PersonOverlay inherits Rectangle {
+    in property <length> window-width;
+    in property <length> window-height;
+    property <int> revision: PersonInfo.revision;
+    changed revision => { if PersonInfo.over-source { reveal.restart(); } }
+    reveal := Timer {
+        interval: TooltipState.delay;
+        running: PersonInfo.over-source && !PersonInfo.shown;
+        triggered => {
+            PersonInfo.fields = PersonInfo.lookup(PersonInfo.case-id, PersonInfo.person-id);
+            PersonInfo.shown = PersonInfo.fields.length > 0;
+            if !PersonInfo.shown { PersonInfo.close(); }
+            scroll.content-y = 0px;
+        }
+    }
+    Timer {
+        interval: 320ms;
+        running: PersonInfo.shown && !PersonInfo.over-source && !surface.has-hover;
+        triggered => { PersonInfo.close(); }
+    }
+    visible: PersonInfo.shown;
+    z: 155;
+    width: min(396px, root.window-width - 2 * AppTheme.space-8);
+    property <length> below: root.window-height - PersonInfo.anchor-y - PersonInfo.anchor-h - AppTheme.space-12;
+    property <length> above: PersonInfo.anchor-y - AppTheme.space-12;
+    height: min(root.left-room || root.right-room ? root.window-height - 2 * AppTheme.space-8 : max(root.above, root.below), 480px, body.preferred-height + 64px);
+    property <bool> left-room: PersonInfo.anchor-x > root.width + AppTheme.space-16;
+    property <bool> right-room: PersonInfo.anchor-x + PersonInfo.anchor-w + root.width + AppTheme.space-16 < root.window-width;
+    x: root.left-room ? PersonInfo.anchor-x - self.width - AppTheme.space-4
+        : root.right-room ? PersonInfo.anchor-x + PersonInfo.anchor-w + AppTheme.space-4
+        : clamp(PersonInfo.anchor-x, AppTheme.space-8, root.window-width - self.width - AppTheme.space-8);
+    y: clamp(root.left-room || root.right-room ? PersonInfo.anchor-y - AppTheme.space-16
+        : root.below >= self.height ? PersonInfo.anchor-y + PersonInfo.anchor-h + AppTheme.space-4
+        : PersonInfo.anchor-y - self.height - AppTheme.space-4, AppTheme.space-8, root.window-height - self.height - AppTheme.space-8);
+    background: AppTheme.surface;
+    border-color: AppTheme.line-strong;
+    border-width: 1px;
+    border-radius: AppTheme.radius-12;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: AppTheme.space-4;
+    drop-shadow-color: AppTheme.shadow;
+    surface := TouchArea {
+        HorizontalLayout {
+            y: 0px;
+            x: AppTheme.space-16;
+            width: parent.width - AppTheme.space-24;
+            height: 48px;
+            cross-axis-alignment: center;
+            Text { text: PersonInfo.copied < 0 ? "Kişi bilgileri" : "Kopyalandı"; font-size: AppTheme.font-16; font-weight: 600; color: AppTheme.text; horizontal-stretch: 1; }
+            ActionButton { icon: "close"; a11y: "Kişi bilgilerini kapat"; subtle: true; compact: true; clicked => { PersonInfo.close(); } }
+        }
+        HLine { y: 48px; width: parent.width; }
+        scroll := AppScroll {
+            x: AppTheme.space-16;
+            y: 52px;
+            width: parent.width - AppTheme.space-16;
+            height: parent.height - 60px;
+            content-height: body.preferred-height;
+            content-width: self.visible-width;
+            body := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: scroll.visible-width - AppTheme.space-16;
+                height: self.preferred-height;
+                for field[i] in PersonInfo.fields : HorizontalLayout {
+                    spacing: AppTheme.space-8;
+                    padding-top: AppTheme.space-4;
+                    padding-bottom: AppTheme.space-4;
+                    cross-axis-alignment: center;
+                    Text { text: field.label; width: 104px; color: AppTheme.text-2; font-size: AppTheme.font-12; wrap: word-wrap; }
+                    Text { text: field.value; min-width: 0px; preferred-width: 180px; horizontal-stretch: 1; color: AppTheme.text; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    ActionButton {
+                        pad: AppTheme.space-8;
+                        label: field.identity ? "11 haneyi kopyala" : "";
+                        icon: field.identity ? "" : PersonInfo.copied == i ? "check-circle" : "copy";
+                        a11y: field.identity ? "T.C. kimlik numarasının 11 hanesini kopyala" : field.label + " kopyala";
+                        compact: true;
+                        subtle: true;
+                        clicked => {
+                            buffer.text = field.identity ? PersonInfo.identity-for-copy(PersonInfo.case-id, PersonInfo.person-id) : field.value;
+                            if buffer.text == "" { PersonInfo.close(); return; }
+                            buffer.select-all();
+                            buffer.copy();
+                            buffer.text = "";
+                            PersonInfo.copied = i;
+                            feedback.restart();
+                        }
+                    }
+                }
+            }
+        }
+    }
+    buffer := TextInput { visible: false; read-only: true; single-line: false; accessible-role: none; }
+    feedback := Timer {
+        interval: 1400ms;
+        running: PersonInfo.copied >= 0;
+        triggered => { PersonInfo.copied = -1; }
+    }
+}

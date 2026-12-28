@@ -1,0 +1,175 @@
+import { AppTheme } from "../theme.slint";
+import { ActionButton, Chip, StepTab } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+component DirtyBadge inherits Rectangle {
+    height: 24px;
+    border-radius: AppTheme.radius-12;
+    background: AppTheme.warning-bg;
+    border-width: 1px;
+    border-color: AppTheme.warning-line;
+    property <length> label-w: dirty-text.preferred-width;
+    width: AppTheme.space-8 + 6px + AppTheme.space-4 + root.label-w + AppTheme.space-8;
+
+    Rectangle {
+        x: AppTheme.space-8;
+        y: (parent.height - self.height) / 2;
+        width: 6px;
+        height: 6px;
+        border-radius: AppTheme.radius-4;
+        background: AppTheme.warning-text;
+    }
+    dirty-text := Text {
+        x: AppTheme.space-8 + 6px + AppTheme.space-4;
+        y: 0px;
+        width: root.label-w;
+        height: parent.height;
+        vertical-alignment: center;
+        text: "Kaydedilmedi";
+        color: AppTheme.warning-text;
+        font-size: AppTheme.font-12;
+        font-weight: 600;
+    }
+}
+
+export component EditorHeader inherits HorizontalLayout {
+    in property <length> page-pad;
+    in property <bool> compact: false;
+
+    padding-left: root.page-pad;
+    padding-right: root.page-pad;
+    padding-top: root.compact ? AppTheme.space-12 : AppTheme.space-16;
+    padding-bottom: AppTheme.space-8;
+    spacing: AppTheme.space-8;
+    cross-axis-alignment: center;
+    vertical-stretch: 0;
+
+    ActionButton {
+        label: "";
+        a11y: "Anasayfaya dön";
+        shortcut: "Esc";
+        icon: "back";
+        subtle: true;
+        compact: root.compact;
+        clicked => { ViewState.home(); }
+    }
+
+    HorizontalLayout {
+        horizontal-stretch: 1;
+        spacing: AppTheme.space-8;
+        cross-axis-alignment: center;
+        Text {
+            text: ViewState.case_title != "" ? ViewState.case_title : "Yeni dosya";
+            color: AppTheme.text;
+            font-size: root.compact ? AppTheme.font-18 : AppTheme.font-24;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+            min-width: 60px;
+            horizontal-stretch: 0;
+        }
+        if ViewState.has_saved_case && ViewState.is_case_closed : Chip {
+            text: "Kapalı";
+            bg: AppTheme.closed-bg;
+            fg: AppTheme.closed-text;
+        }
+        if ViewState.has_saved_case && !ViewState.is_case_closed : Chip {
+            text: "Açık";
+            bg: AppTheme.success-bg;
+            fg: AppTheme.success-text;
+        }
+        Rectangle { horizontal-stretch: 1; min-width: 0px; background: transparent; }
+    }
+
+    if ViewState.is_case_dirty : DirtyBadge { }
+
+    if ViewState.has_saved_case && ViewState.is_case_closed : ActionButton {
+        label: root.compact ? "Yeniden aç" : "Dosyayı yeniden aç";
+        a11y: "Dosyayı yeniden aç";
+        icon: "unlock";
+        back: true;
+        compact: root.compact;
+        pad: root.compact ? AppTheme.space-8 : AppTheme.space-12;
+        clicked => { ViewState.reopen_case(); }
+    }
+
+    ActionButton {
+        label: root.compact ? "" : "Klasöre git";
+        a11y: "Klasöre git";
+        icon: "folder";
+        compact: root.compact;
+        enabled: ViewState.has_saved_case;
+        clicked => { ViewState.open_case_folder(); }
+    }
+
+    ActionButton {
+        label: root.compact ? "Kaydet" : "Dosyayı kaydet";
+        a11y: "Dosyayı kaydet";
+        tip: "Dosyayı kaydet (Ctrl+S)";
+        shortcut: "Ctrl+S";
+        icon: "save";
+        primary: true;
+        compact: root.compact;
+        pad: root.compact ? AppTheme.space-8 : AppTheme.space-12;
+        enabled: !ViewState.is_case_closed;
+        clicked => { ViewState.save_case(); }
+    }
+}
+
+export component EditorTabs inherits HorizontalLayout {
+    in property <length> page-pad;
+    in property <bool> compact: false;
+
+    padding-left: root.page-pad;
+    padding-right: root.page-pad;
+    padding-bottom: AppTheme.space-8;
+    spacing: AppTheme.space-4;
+    alignment: start;
+    cross-axis-alignment: center;
+    vertical-stretch: 0;
+
+    StepTab {
+        label: root.compact ? "Bilgiler" : "Dosya bilgileri";
+        a11y: "Dosya bilgileri";
+        shortcut: "Ctrl+1";
+        current: ViewState.selected_tab == 0;
+        compact: root.compact;
+        clicked => { ViewState.tab_changed(0); }
+    }
+    StepTab {
+        label: "Taraflar";
+        a11y: "Taraflar";
+        shortcut: "Ctrl+2";
+        badge: ViewState.party_rows.length > 0 ? "" + ViewState.party_rows.length : "";
+        current: ViewState.selected_tab == 1;
+        compact: root.compact;
+        clicked => { ViewState.tab_changed(1); }
+    }
+    StepTab {
+        label: root.compact ? "Teklif" : "Teklif formu";
+        a11y: "Teklif formu";
+        shortcut: "Ctrl+3";
+        has-check: ViewState.offer_docs.length > 0;
+        current: ViewState.selected_tab == 2;
+        compact: root.compact;
+        clicked => { ViewState.tab_changed(2); }
+    }
+    StepTab {
+        label: root.compact ? "Ek belge" : "Ek belgeler";
+        a11y: "Ek belgeler";
+        shortcut: "Ctrl+4";
+        has-check: ViewState.additional_docs.length > 0;
+        current: ViewState.selected_tab == 3;
+        compact: root.compact;
+        clicked => { ViewState.tab_changed(3); }
+    }
+    StepTab {
+        label: "Uzlaştırma Raporu";
+        a11y: "Uzlaştırma Raporu";
+        shortcut: "Ctrl+5";
+        has-check: ViewState.report_docs.length > 0;
+        current: ViewState.selected_tab == 4;
+        compact: root.compact;
+        clicked => { ViewState.tab_changed(4); }
+    }
+}

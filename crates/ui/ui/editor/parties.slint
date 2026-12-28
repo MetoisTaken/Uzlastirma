@@ -1,0 +1,427 @@
+import { PersonTrigger, PersonInfo } from "../person_info.slint";
+import { AppCheck, FocusArea, InputSupport } from "../inputs.slint";
+import { AppScroll, SplitScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { IconShield } from "../icons.slint";
+import { ActionButton, Card, HintLine, FieldRow, FieldGap, TextField, AreaField, ComboField, IconTile, HLine, Panel } from "../controls.slint";
+import { DateField } from "../calendar.slint";
+import { ViewState } from "../view_state.slint";
+
+export component PartiesScreen inherits SplitScroll {
+    main-min: 540px;
+    side-min: 300px;
+    in property <length> window-width;
+    in property <length> window-height;
+    property <length> card-height: max(240px, root.visible-height - AppTheme.space-16 - AppTheme.space-24);
+    property <bool> side-by-side: root.main-width + root.side-width + AppTheme.space-16 <= min(root.visible-width, AppTheme.content-max) - 2 * root.page-pad;
+    // Başlık, alt çizgi ve alt çubuk düşüldükten sonra forma kalan yükseklik.
+    property <length> form-room: root.card-height - AppTheme.space-24 - AppTheme.space-16 - AppTheme.icon-34 - AppTheme.space-4 - AppTheme.icon-40 - 3 * AppTheme.space-8;
+    // Yan yana sığmıyorsa veya form alanı ~360 px'in altına düştüyse kart içi kaydırma yerine sayfa kayar.
+    property <bool> docked: root.side-by-side && root.form-room >= 360px;
+    main-end: main-column.y + main-column.height;
+    side-end: side-column.y + side-column.height;
+
+    property <int> focus-tick: ViewState.focus_revision;
+    property <bool> focus-pending: false;
+    property <bool> scroll-pending: false;
+    property <string> focus-key: "";
+
+    init => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    changed focus-tick => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.focus-pending;
+        triggered => {
+            root.focus-pending = false;
+            root.start-focus();
+        }
+    }
+    Timer {
+        interval: 32ms;
+        running: root.scroll-pending;
+        triggered => {
+            root.scroll-pending = false;
+            root.scroll-to-focused();
+        }
+    }
+    function label-for(key: string) -> string {
+        if key == "PartyFirstName" { return "Ad"; }
+        if key == "PartyLastName" { return "Soyad"; }
+        if key == "PartyTcKimlikNo" { return "T.C. kimlik numarası"; }
+        if key == "PartyPhone" { return "Telefon"; }
+        if key == "PartyBirthDateText" && !ViewState.is_case_closed { return "Doğum tarihi"; }
+        if key == "GuardianFirstName" && ViewState.pf_role_index == 3 { return "Temsilcinin adı"; }
+        if key == "GuardianLastName" && ViewState.pf_role_index == 3 { return "Temsilcinin soyadı"; }
+        if key == "GuardianTcKimlikNo" && ViewState.pf_role_index == 3 { return "Temsilcinin T.C. kimlik no"; }
+        if key == "GuardianPhone" && ViewState.pf_role_index == 3 { return "Temsilcinin telefonu"; }
+        if key == "GuardianBirthDateText" && ViewState.pf_role_index == 3 && !ViewState.is_case_closed { return "Temsilcinin doğum tarihi"; }
+        if key == "SelectedAttorneyClientId" && ViewState.pf_role_index == 16 { return "Temsil ettiği taraf"; }
+        if key == "AttorneyBarAssociation" && ViewState.pf_role_index == 16 { return "Baro"; }
+        if key == "AttorneyBarRegistrationNo" && ViewState.pf_role_index == 16 { return "Sicil numarası"; }
+        return "";
+    }
+    function start-focus() {
+        let key = root.focus-key;
+        if (key == "" || ViewState.focus_field != key) { return; }
+        let label = root.label-for(key);
+        if (label != "") {
+            InputSupport.focus-label = label;
+            InputSupport.focus-revision = InputSupport.focus-revision + 1;
+            root.scroll-pending = true;
+            if ViewState.focus_field == key { ViewState.focus_field = ""; }
+        }
+        root.focus-key = "";
+    }
+    function scroll-to-focused() {
+        let y = InputSupport.focused-y;
+        if root.docked {
+            let top = form-scroll.absolute-position.y;
+            let pos = y - top;
+            if (pos < 48px || pos > form-scroll.visible-height - 64px) {
+                let range = max(0px, form-scroll.content-height - form-scroll.visible-height);
+                let offset = y - top - form-scroll.content-y;
+                form-scroll.content-y = clamp(-offset + AppTheme.space-24 + AppTheme.space-16, -range, 0px);
+            }
+            if root.content-y != 0px { root.content-y = 0px; }
+        } else {
+            let pos = y - root.absolute-position.y;
+            if (pos < 48px || pos > root.visible-height - 64px) {
+                let range = max(0px, root.content-height - root.visible-height);
+                let offset = y - root.absolute-position.y - root.content-y;
+                root.content-y = clamp(-offset + AppTheme.space-24 + AppTheme.space-16, -range, 0px);
+            }
+        }
+    }
+
+    vertical-stretch: 1;
+    FlexboxLayout {
+        height: root.canvas-height;
+        cross-axis-line-alignment: start;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-16;
+        spacing: AppTheme.space-16;
+        alignment: stretch;
+        cross-axis-alignment: start;
+        flex-wrap: wrap;
+        // left editor
+        main-column := Card {
+            width: root.main-width;
+            min-height: root.docked ? root.card-height : 0px;
+            VerticalLayout {
+                padding-left: AppTheme.space-24;
+                padding-right: AppTheme.space-24;
+                padding-top: AppTheme.space-24;
+                padding-bottom: AppTheme.space-16;
+                spacing: AppTheme.space-8;
+                HorizontalLayout {
+                    padding-bottom: AppTheme.space-4;
+                    spacing: AppTheme.space-8;
+                    cross-axis-alignment: center;
+                    IconTile { icon: ViewState.is_editing_party ? "edit" : "plus"; box: AppTheme.icon-34; }
+                    Text { text: ViewState.party_editing_title; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; horizontal-stretch: 1; overflow: elide; }
+                    if ViewState.is_editing_party : ActionButton { label: "Yeni taraf"; icon: "plus"; compact: true; subtle: true; enabled: !ViewState.is_case_closed; clicked => { ViewState.new_party(); } }
+                }
+                if ViewState.case_closed_reason != "" : Text {
+                    text: ViewState.case_closed_reason;
+                    color: AppTheme.text-3;
+                    font-size: AppTheme.font-12;
+                }
+                form-frame := Rectangle {
+                    horizontal-stretch: 1;
+                    vertical-stretch: root.docked ? 1 : 0;
+                    preferred-height: root.docked ? 0px : form-body.preferred-height;
+                    // Odak halkası öğenin 4 px dışına çizilir; kaydırma alanı bu payı kesmeyecek kadar geniştir.
+                    form-scroll := AppScroll {
+                        x: -AppTheme.space-4;
+                        y: -AppTheme.space-4;
+                        width: parent.width + AppTheme.space-4 + AppTheme.space-16;
+                        height: parent.height + 2 * AppTheme.space-4;
+                        content-width: self.visible-width;
+                        content-height: form-body.preferred-height + 2 * AppTheme.space-4;
+                        form-body := VerticalLayout {
+                            x: AppTheme.space-4;
+                            y: AppTheme.space-4;
+                            width: form-frame.width;
+                            height: self.preferred-height;
+                            spacing: AppTheme.space-8;
+                            ComboField {
+                                horizontal-stretch: 1;
+                                pref-w: 260px;
+                                label: "Dosyadaki rolü";
+                                options: ViewState.party_role_options;
+                                current <=> ViewState.pf_role_index;
+                                read-only: ViewState.is_case_closed;
+                                selected(value) => { ViewState.party_role_changed(); }
+                            }
+                            FieldRow {
+                                first-field := TextField { horizontal-stretch: 1; min-width: 130px; pref-w: 140px; label: "Ad"; placeholder: "Tarafın adı"; value <=> ViewState.pf_first_name; error: ViewState.err_party_first; required: true; read-only: ViewState.is_case_closed; edited(v) => { ViewState.err_party_first = ""; ViewState.check_dirty(); } }
+                                last-field := TextField { horizontal-stretch: 1; min-width: 130px; pref-w: 140px; label: "Soyad"; placeholder: "Tarafın soyadı"; value <=> ViewState.pf_last_name; error: ViewState.err_party_last; required: true; read-only: ViewState.is_case_closed; edited(v) => { ViewState.err_party_last = ""; ViewState.check_dirty(); } }
+                                tckn-field := TextField { horizontal-stretch: 1; min-width: 130px; pref-w: 140px; label: "T.C. kimlik numarası"; placeholder: "11 haneli kimlik no"; value <=> ViewState.pf_party_tc_kimlik_no; error: ViewState.err_party_tckn; masked: true; required: true; box-max: AppTheme.contact-max; read-only: ViewState.is_case_closed; edited(v) => { ViewState.live_edited("party.tckn", v); } }
+                            }
+                            AreaField { label: "Adres"; pref-w: 300px; area-height: 70px; value <=> ViewState.pf_party_address; placeholder: "Açık adres"; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                            VerticalLayout {
+                                spacing: AppTheme.space-8;
+                                FieldRow {
+                                    phone-field := TextField { horizontal-stretch: 1; min-width: 130px; pref-w: 140px; label: "Telefon"; placeholder: "Örn. 0532 123 45 67"; value <=> ViewState.pf_party_phone; error: ViewState.err_party_phone; masked: true; box-max: AppTheme.contact-max; read-only: ViewState.is_case_closed; edited(v) => { ViewState.live_edited("party.phone", v); } }
+                                    if ViewState.pf_role_index != 16 : TextField { horizontal-stretch: 1; min-width: 130px; pref-w: 140px; label: "Baba adı"; placeholder: "Varsa baba adı"; value <=> ViewState.pf_father_name; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                                    if ViewState.pf_role_index != 16 : TextField { horizontal-stretch: 1; min-width: 130px; pref-w: 140px; label: "Anne adı"; placeholder: "Varsa anne adı"; value <=> ViewState.pf_mother_name; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                                }
+                                // Related-party phone transfer only (child <-> legal representative).
+                                if ViewState.pf_role_index == 3 : FlexboxLayout {
+                                    padding-bottom: AppTheme.space-4;
+                                    spacing: AppTheme.space-8;
+                                    flex-wrap: wrap;
+                                    ActionButton {
+                                        label: "Telefonu temsilciden al";
+                                        icon: "copy";
+                                        compact: true;
+                                        subtle: true;
+                                        enabled: ViewState.can_child_phone_from_guardian && !ViewState.is_case_closed;
+                                        clicked => { ViewState.transfer_guardian_phone(); }
+                                    }
+                                }
+                                // Linked role transfer (Vekil <-> müvekkil, legal representative <-> represented party).
+                                if ViewState.pf_role_index != 3 && ViewState.show_linked_phone_transfer_slot && ViewState.linked_phone_transfer_label != "" : FlexboxLayout {
+                                    padding-bottom: AppTheme.space-4;
+                                    spacing: AppTheme.space-8;
+                                    flex-wrap: wrap;
+                                    ActionButton {
+                                        label: ViewState.linked_phone_transfer_label;
+                                        icon: "copy";
+                                        compact: true;
+                                        subtle: true;
+                                        enabled: !ViewState.is_case_closed;
+                                        clicked => { ViewState.transfer_linked_phone(); }
+                                    }
+                                }
+                                if ViewState.pf_role_index != 16 : FieldRow {
+                                    TextField { horizontal-stretch: 1; min-width: 130px; pref-w: 140px; label: "Doğum yeri"; placeholder: "İl / ilçe"; value <=> ViewState.pf_birth_place; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                                    birth-slot := VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        min-width: 130px;
+                                        preferred-width: 140px;
+                                        if ViewState.is_case_closed : TextField { horizontal-stretch: 1; pref-w: 140px; label: "Doğum tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.pf_birth_date; error: ViewState.err_party_birth_date; read-only: true; }
+                                        if !ViewState.is_case_closed : DateField { horizontal-stretch: 1; pref-w: 140px; label: "Doğum tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.pf_birth_date; error: ViewState.err_party_birth_date; picker-date: ViewState.cal_party_birth; today-date: ViewState.today_date; viewport-width: root.window-width; viewport-height: root.window-height; edited(v) => { ViewState.live_edited("party.birth_date", v); } }
+                                    }
+                                    FieldGap { min-width: 130px; preferred-width: 140px; }
+                                }
+                            }
+
+                            // Attorney block (Vekil = role index 16)
+                            if ViewState.pf_role_index == 16 : Panel {
+                                background: AppTheme.surface-2;
+                                attorney-layout := VerticalLayout {
+                                    padding: AppTheme.space-16;
+                                    spacing: AppTheme.space-8;
+                                    HorizontalLayout {
+                                        spacing: AppTheme.space-8;
+                                        cross-axis-alignment: center;
+                                        IconShield { size: 16px; tint: AppTheme.accent-text; }
+                                        Text { text: "Vekillik bilgileri"; color: AppTheme.text; font-weight: 600; font-size: AppTheme.font-14; }
+                                    }
+                                    attorney-client-field := ComboField {
+                                        horizontal-stretch: 1;
+                                        pref-w: 240px;
+                                        label: "Temsil ettiği taraf";
+                                        options: ViewState.attorney_client_options;
+                                        current <=> ViewState.attorney_client_index;
+                                        error: ViewState.err_attorney_client;
+                                        required: true;
+                                        read-only: ViewState.is_case_closed;
+                                        selected(value) => { ViewState.attorney_client_changed(); ViewState.err_attorney_client = ""; ViewState.check_dirty(); }
+                                    }
+                                    FieldRow {
+                                        attorney-bar-field := TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Baro"; placeholder: "Örn. İstanbul Barosu"; value <=> ViewState.pf_attorney_bar; error: ViewState.err_attorney_bar; required: true; read-only: ViewState.is_case_closed; edited(v) => { ViewState.err_attorney_bar = ""; ViewState.check_dirty(); } }
+                                        attorney-reg-field := TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Sicil numarası"; placeholder: "Baro sicil no"; value <=> ViewState.pf_attorney_reg_no; error: ViewState.err_attorney_reg; required: true; read-only: ViewState.is_case_closed; edited(v) => { ViewState.err_attorney_reg = ""; ViewState.check_dirty(); } }
+                                    }
+                                    if ViewState.can_fill_attorney : VerticalLayout {
+                                        spacing: AppTheme.space-4;
+                                        vertical-stretch: 0;
+                                        FlexboxLayout {
+                                            padding-bottom: AppTheme.space-4;
+                                            spacing: AppTheme.space-8;
+                                            flex-wrap: wrap;
+                                            ActionButton { label: "Önceki vekil bilgisini kullan"; icon: "copy"; compact: true; subtle: true; enabled: !ViewState.is_case_closed; clicked => { ViewState.fill_attorney(); } }
+                                        }
+                                        HintLine { hint: ViewState.attorney_fill_label; }
+                                    }
+                                }
+                            }
+
+                            // Guardian block (Adli Süreçteki Çocuk = role index 3)
+                            if ViewState.pf_role_index == 3 : Panel {
+                                background: AppTheme.surface-2;
+                                guardian-layout := VerticalLayout {
+                                    padding: AppTheme.space-16;
+                                    spacing: AppTheme.space-8;
+                                    HorizontalLayout {
+                                        spacing: AppTheme.space-8;
+                                        cross-axis-alignment: center;
+                                        IconShield { size: 16px; tint: AppTheme.success-text; }
+                                        Text { text: "Bağlı kanuni temsilci"; color: AppTheme.text; font-weight: 600; font-size: AppTheme.font-14; }
+                                    }
+                                    FieldRow {
+                                        guardian-first-field := TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Temsilcinin adı"; placeholder: "Ad"; value <=> ViewState.pf_guardian_first_name; error: ViewState.err_guardian_first; required: true; read-only: ViewState.is_case_closed; edited(v) => { ViewState.err_guardian_first = ""; ViewState.check_dirty(); } }
+                                        guardian-last-field := TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Temsilcinin soyadı"; placeholder: "Soyad"; value <=> ViewState.pf_guardian_last_name; error: ViewState.err_guardian_last; required: true; read-only: ViewState.is_case_closed; edited(v) => { ViewState.err_guardian_last = ""; ViewState.check_dirty(); } }
+                                        guardian-tckn-field := TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Temsilcinin T.C. kimlik no"; placeholder: "11 haneli kimlik no"; value <=> ViewState.pf_guardian_tc_kimlik_no; error: ViewState.err_guardian_tckn; masked: true; required: true; box-max: AppTheme.contact-max; read-only: ViewState.is_case_closed; edited(v) => { ViewState.live_edited("guardian.tckn", v); } }
+                                    }
+                                    FieldRow {
+                                        guardian-phone-field := TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Temsilcinin telefonu"; placeholder: "Örn. 0532 123 45 67"; value <=> ViewState.pf_guardian_phone; error: ViewState.err_guardian_phone; masked: true; box-max: AppTheme.contact-max; read-only: ViewState.is_case_closed; edited(v) => { ViewState.live_edited("guardian.phone", v); } }
+                                        TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Baba adı"; placeholder: "Varsa baba adı"; value <=> ViewState.pf_guardian_father_name; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                                        TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Anne adı"; placeholder: "Varsa anne adı"; value <=> ViewState.pf_guardian_mother_name; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                                    }
+                                    FlexboxLayout {
+                                        padding-bottom: AppTheme.space-4;
+                                        spacing: AppTheme.space-8;
+                                        flex-wrap: wrap;
+                                        ActionButton {
+                                            label: "Telefonu çocuktan al";
+                                            icon: "copy";
+                                            compact: true;
+                                            subtle: true;
+                                            enabled: ViewState.can_guardian_phone_from_child && !ViewState.is_case_closed;
+                                            clicked => { ViewState.transfer_child_phone(); }
+                                        }
+                                    }
+                                    FieldRow {
+                                        TextField { horizontal-stretch: 1; min-width: 170px; pref-w: 180px; label: "Temsilcinin doğum yeri"; placeholder: "İl / ilçe"; value <=> ViewState.pf_guardian_birth_place; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                                        guardian-birth-slot := VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            min-width: 170px;
+                                            preferred-width: 180px;
+                                            if ViewState.is_case_closed : TextField { horizontal-stretch: 1; pref-w: 180px; label: "Temsilcinin doğum tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.pf_guardian_birth_date; error: ViewState.err_guardian_birth_date; read-only: true; }
+                                            if !ViewState.is_case_closed : DateField { horizontal-stretch: 1; pref-w: 180px; label: "Temsilcinin doğum tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.pf_guardian_birth_date; error: ViewState.err_guardian_birth_date; picker-date: ViewState.cal_guardian_birth; today-date: ViewState.today_date; viewport-width: root.window-width; viewport-height: root.window-height; edited(v) => { ViewState.live_edited("guardian.birth_date", v); } }
+                                        }
+                                        FieldGap { min-width: 170px; preferred-width: 180px; }
+                                    }
+                                    AreaField { label: "Temsilcinin adresi"; area-height: 54px; pref-w: 300px; value <=> ViewState.pf_guardian_address; placeholder: "Açık adres"; read-only: ViewState.is_case_closed; edited(v) => { ViewState.check_dirty(); } }
+                                    FlexboxLayout {
+                                        padding-bottom: AppTheme.space-4;
+                                        spacing: AppTheme.space-8;
+                                        flex-wrap: wrap;
+                                        ActionButton { label: "Adresi yukarıdaki taraf adresinden kopyala"; icon: "copy"; compact: true; subtle: true; enabled: ViewState.pf_party_address != "" && !ViewState.is_case_closed; clicked => { ViewState.copy_guardian_address(); } }
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                padding-top: AppTheme.space-4;
+                                HLine { }
+                            }
+                            HorizontalLayout {
+                                AppCheck { text: "Bu kişiye uzlaştırma teklifi yapılacak"; checked <=> ViewState.pf_offer_required; enabled: ViewState.pf_role_index != 3 && !ViewState.is_case_closed; toggled => { ViewState.check_dirty(); } }
+                            }
+                            if ViewState.pf_role_index == 3 : HintLine { hint: "Teklif kanuni temsilciye yapılır."; }
+                        }
+                    }
+                }
+                HLine { }
+                FlexboxLayout {
+                    spacing: AppTheme.space-8;
+                    flex-wrap: wrap;
+                    if ViewState.is_editing_party : ActionButton { label: "Düzenlemeden vazgeç"; subtle: true; clicked => { ViewState.cancel_party_edit(); } }
+                    if !ViewState.is_editing_party && ViewState.has_edited_party_changes : ActionButton { label: "Formu temizle"; subtle: true; enabled: !ViewState.is_case_closed; clicked => { ViewState.cancel_party_edit(); } }
+                    ActionButton { label: ViewState.is_editing_party ? "Tarafı güncelle" : "Tarafı ekle"; icon: ViewState.is_editing_party ? "save" : "plus"; primary: true; enabled: !ViewState.is_case_closed; clicked => { ViewState.add_party(); } }
+                }
+            }
+        }
+        // right party list
+        side-column := Card {
+            width: root.side-width;
+            max-height: root.card-height;
+            VerticalLayout {
+                padding: AppTheme.space-16;
+                padding-top: AppTheme.space-24;
+                spacing: AppTheme.space-8;
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile { icon: "user"; box: AppTheme.icon-34; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 0px;
+                        Text { text: "Dosyadaki taraflar"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                        Text { text: "Kayıtlı taraf: " + ViewState.party_rows.length; color: AppTheme.text-3; font-size: AppTheme.font-12; }
+                    }
+                }
+                if ViewState.party_rows.length == 0 : Panel {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: AppTheme.space-16;
+                        spacing: AppTheme.space-4;
+                        alignment: center;
+                        Text { text: "Henüz taraf eklenmedi"; color: AppTheme.text-2; font-size: AppTheme.font-14; font-weight: 600; horizontal-alignment: center; }
+                        Text { text: "Soldaki formdan ilk tarafı ekleyin."; color: AppTheme.text-3; font-size: AppTheme.font-12; horizontal-alignment: center; }
+                    }
+                }
+                if ViewState.party_rows.length > 0 : party-frame := Rectangle {
+                    horizontal-stretch: 1;
+                    vertical-stretch: 1;
+                    preferred-height: party-list.preferred-height;
+                    party-scroll := AppScroll {
+                        changed content-y => { PersonInfo.close(); }
+                        x: -AppTheme.space-4;
+                        y: -AppTheme.space-4;
+                        width: parent.width + AppTheme.space-4 + AppTheme.space-16;
+                        height: parent.height + 2 * AppTheme.space-4;
+                        content-width: self.visible-width;
+                        content-height: party-list.preferred-height + 2 * AppTheme.space-4;
+                        party-list := VerticalLayout {
+                            x: AppTheme.space-4;
+                            y: AppTheme.space-4;
+                            width: party-frame.width;
+                            height: self.preferred-height;
+                            spacing: AppTheme.space-8;
+                            for p in ViewState.party_rows : Rectangle {
+                                height: party-row-body.preferred-height;
+                                border-radius: AppTheme.radius-8;
+                                background: ViewState.editing_party_id == p.id ? AppTheme.accent-soft : AppTheme.surface-2;
+                                border-width: 1px;
+                                border-color: ViewState.editing_party_id == p.id ? AppTheme.accent-line : AppTheme.line;
+                                accessible-role: button;
+                                accessible-label: p.full_name + " · " + p.role_text;
+                                accessible-description: ViewState.editing_party_id == p.id ? "Düzenleniyor" : "Düzenlemek için açın";
+                                accessible-action-default => { ViewState.edit_party(p.id); }
+                                row-focus := FocusArea {
+                                    radius: AppTheme.radius-8;
+                                    clicked => { ViewState.edit_party(p.id); }
+                                }
+                                PersonTrigger {
+                                    hovered: row-focus.has-hover && !row-focus.pressed;
+                                    person-id: p.id;
+                                }
+                                party-row-body := HorizontalLayout {
+                                    padding: AppTheme.space-12;
+                                    padding-left: p.linked ? AppTheme.space-24 : AppTheme.space-12;
+                                    spacing: AppTheme.space-8;
+                                    cross-axis-alignment: center;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: AppTheme.space-4;
+                                        Text { text: p.full_name; color: AppTheme.text; font-size: AppTheme.font-14; font-weight: 600; overflow: elide; }
+                                        Text { text: p.role_text; color: AppTheme.text-2; font-size: AppTheme.font-12; wrap: word-wrap; }
+                                    }
+                                    ActionButton { label: "Sil"; a11y: p.full_name + " — Sil"; icon: "trash"; compact: true; subtle: true; danger: true; enabled: !ViewState.is_case_closed; clicked => { ViewState.request_delete_party(p.id); } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

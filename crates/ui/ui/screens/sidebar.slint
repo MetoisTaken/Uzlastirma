@@ -1,0 +1,422 @@
+import { AppTheme } from "../theme.slint";
+import { AppIcon, IconCheck } from "../icons.slint";
+import { ActionButton, NavItem, HLine } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+component ThemeMenuRow inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    in property <bool> selected;
+    in property <bool> highlighted;
+    callback picked();
+
+    height: AppTheme.icon-34;
+    border-radius: AppTheme.radius-4;
+    background: root.highlighted || row-area.has-hover ? AppTheme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-description: root.selected ? "Seçili tema" : "";
+    accessible-action-default => { root.picked(); }
+
+    HorizontalLayout {
+        padding-left: AppTheme.space-8;
+        padding-right: AppTheme.space-8;
+        spacing: AppTheme.space-8;
+        cross-axis-alignment: center;
+        AppIcon {
+            name: root.icon;
+            size: 16px;
+            tint: root.selected ? AppTheme.accent-text : AppTheme.text-2;
+        }
+        Text {
+            text: root.label;
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            color: AppTheme.text;
+            font-size: AppTheme.font-14;
+            font-weight: root.selected ? 600 : 400;
+            accessible-role: none;
+        }
+        IconCheck {
+            size: 14px;
+            tint: AppTheme.accent-text;
+            visible: root.selected;
+        }
+    }
+    row-area := TouchArea {
+        clicked => { root.picked(); }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <bool> nav-compact;
+    in property <length> side-w;
+    property <int> theme-highlighted: ViewState.theme_mode;
+    property <length> theme-popup-h: 3 * AppTheme.icon-34 + 2 * AppTheme.space-4 + 2 * AppTheme.space-4;
+
+    function open-theme-menu() {
+        root.theme-highlighted = ViewState.theme_mode;
+        theme-popup.show();
+    }
+
+    function choose-theme(mode: int) {
+        theme-popup.close();
+        ViewState.theme_selected(mode);
+    }
+
+    width: root.side-w;
+    background: AppTheme.sidebar;
+    Rectangle {
+        x: parent.width - self.width;
+        y: 0px;
+        width: 1phx;
+        height: parent.height;
+        background: AppTheme.line;
+    }
+    VerticalLayout {
+        // Geniş menüde 8 px dış + 8 px iç boşlukla logo, başlık, simgeler ve alt bilgi tek 16 px hizadadır.
+        // Dar menüde 16 px boşlukla 72 px rayda tüm düğmeler tam 40×40 olur.
+        padding-left: root.nav-compact ? AppTheme.space-16 : AppTheme.space-8;
+        padding-right: root.nav-compact ? AppTheme.space-16 : AppTheme.space-8;
+        padding-top: ViewState.is_macos ? AppTheme.space-16 : AppTheme.space-12;
+        padding-bottom: AppTheme.space-16;
+        spacing: AppTheme.space-8;
+
+        // macOS'ta sol üstte trafik ışıkları olduğundan marka bloğu kenar çubuğu başında kalır;
+        // Windows ve Linux'ta üst başlık çubuğuyla bütünleşik gösterilir.
+        if ViewState.is_macos : HorizontalLayout {
+            padding-left: root.nav-compact ? 0px : AppTheme.space-8;
+            height: AppTheme.icon-40;
+            spacing: AppTheme.space-12;
+            cross-axis-alignment: center;
+            Rectangle {
+                width: AppTheme.icon-40;
+                height: AppTheme.icon-40;
+                border-radius: AppTheme.radius-8;
+                background: @linear-gradient(135deg, AppTheme.brand-a 0%, AppTheme.brand-b 100%);
+                drop-shadow-blur: 10px;
+                drop-shadow-offset-y: 3px;
+                drop-shadow-color: AppTheme.shadow;
+                Text {
+                    text: "U";
+                    width: 100%;
+                    height: 100%;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    color: AppTheme.on-accent;
+                    font-size: AppTheme.font-18;
+                    font-weight: 700;
+                    accessible-role: none;
+                }
+            }
+            if !root.nav-compact : Text {
+                text: "Uzlaştırma";
+                color: AppTheme.text;
+                font-size: AppTheme.font-16;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        if ViewState.is_macos : Rectangle { height: AppTheme.space-4; background: transparent; }
+
+        if root.nav-compact : ActionButton {
+            width: AppTheme.icon-40;
+            h: AppTheme.icon-40;
+            label: "";
+            a11y: "Yeni dosya";
+            shortcut: "Ctrl+N";
+            icon: "plus";
+            primary: true;
+            enabled: !ViewState.is_data_error;
+            clicked => { ViewState.new_case(); }
+        }
+        if !root.nav-compact : ActionButton {
+            label: "Yeni dosya";
+            shortcut: "Ctrl+N";
+            icon: "plus";
+            primary: true;
+            horizontal-stretch: 1;
+            enabled: !ViewState.is_data_error;
+            clicked => { ViewState.new_case(); }
+        }
+
+        if !root.nav-compact : HorizontalLayout {
+            padding-left: AppTheme.space-8;
+            padding-top: AppTheme.space-4;
+            Text {
+                text: "MENÜ";
+                color: AppTheme.text-3;
+                font-size: AppTheme.font-12;
+                font-weight: 700;
+                letter-spacing: AppTheme.caps-tracking;
+                height: AppTheme.label-height;
+                vertical-alignment: center;
+            }
+        }
+        NavItem {
+            label: "Anasayfa";
+            icon: "home";
+            current: ViewState.is_dashboard || ViewState.is_data_error;
+            compact: root.nav-compact;
+            clicked => { ViewState.home(); }
+        }
+        NavItem {
+            label: "Analiz & Reddiyat";
+            icon: "chart";
+            enabled: !ViewState.is_data_error;
+            current: ViewState.is_analytics;
+            compact: root.nav-compact;
+            clicked => { ViewState.open_analytics(); }
+        }
+        NavItem {
+            label: "Profil";
+            icon: "user";
+            enabled: !ViewState.is_data_error;
+            current: ViewState.is_profile;
+            compact: root.nav-compact;
+            clicked => { ViewState.edit_profile(); }
+        }
+        NavItem {
+            label: "Yedekleme";
+            icon: "archive";
+            current: ViewState.is_backup;
+            compact: root.nav-compact;
+            clicked => { ViewState.open_backups(); }
+        }
+
+        Rectangle { vertical-stretch: 1; background: transparent; }
+
+        HorizontalLayout {
+            padding-left: root.nav-compact ? 0px : AppTheme.space-8;
+            padding-right: root.nav-compact ? 0px : AppTheme.space-8;
+            HLine { horizontal-stretch: 1; }
+        }
+
+        // Tek merkezli UYAP durum ve eylem bloğu
+        if !ViewState.uyap_connected && !root.nav-compact : ActionButton {
+            label: ViewState.uyap_syncing ? "Bağlanıyor…" : "UYAP'a Bağlan";
+            icon: "shield";
+            horizontal-stretch: 1;
+            enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+            clicked => { ViewState.sync_uyap(); }
+        }
+        if !ViewState.uyap_connected && root.nav-compact : ActionButton {
+            width: AppTheme.icon-40;
+            h: AppTheme.icon-40;
+            label: "";
+            a11y: ViewState.uyap_syncing ? "UYAP'a bağlanılıyor" : "UYAP'a Bağlan";
+            icon: "shield";
+            enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+            clicked => { ViewState.sync_uyap(); }
+        }
+
+        if ViewState.uyap_connected && !root.nav-compact : Rectangle {
+            border-radius: AppTheme.radius-8;
+            background: AppTheme.surface-2;
+            border-width: 1px;
+            border-color: AppTheme.line;
+            VerticalLayout {
+                padding: AppTheme.space-8;
+                spacing: AppTheme.space-8;
+                HorizontalLayout {
+                    spacing: AppTheme.space-8;
+                    cross-axis-alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: AppTheme.success-text;
+                    }
+                    Text {
+                        text: ViewState.uyap_last_sync_text != ""
+                            ? "UYAP Bağlı · " + ViewState.uyap_last_sync_text
+                            : "UYAP Bağlı";
+                        color: AppTheme.text;
+                        font-size: AppTheme.font-12;
+                        font-weight: 600;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    if ViewState.uyap_incoming_count > 0 : Rectangle {
+                        min-width: 20px;
+                        height: 18px;
+                        border-radius: 9px;
+                        background: AppTheme.accent;
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            Text {
+                                text: ViewState.uyap_incoming_count;
+                                color: AppTheme.on-accent;
+                                font-size: 11px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: AppTheme.space-4;
+                    ActionButton {
+                        compact: true;
+                        horizontal-stretch: 1;
+                        label: ViewState.uyap_syncing ? "Eşitleniyor…" : "Eşitle";
+                        icon: "restore";
+                        enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+                        clicked => { ViewState.sync_uyap(); }
+                    }
+                    ActionButton {
+                        compact: true;
+                        horizontal-stretch: 1;
+                        label: "Portal";
+                        icon: "external";
+                        enabled: !ViewState.is_data_error;
+                        clicked => { ViewState.open_uyap(); }
+                    }
+                }
+            }
+        }
+        if ViewState.uyap_connected && root.nav-compact : VerticalLayout {
+            spacing: AppTheme.space-4;
+            ActionButton {
+                width: AppTheme.icon-40;
+                h: AppTheme.icon-40;
+                label: "";
+                a11y: ViewState.uyap_syncing ? "UYAP eşitleniyor" : "UYAP eşitle";
+                icon: "restore";
+                enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+                clicked => { ViewState.sync_uyap(); }
+            }
+            ActionButton {
+                width: AppTheme.icon-40;
+                h: AppTheme.icon-40;
+                label: "";
+                a11y: ViewState.uyap_incoming_count > 0
+                    ? "UYAP Portal (" + ViewState.uyap_incoming_count + " gelen iş)"
+                    : "UYAP Portal";
+                icon: "external";
+                enabled: !ViewState.is_data_error;
+                clicked => { ViewState.open_uyap(); }
+            }
+        }
+
+        theme-host := Rectangle {
+            height: AppTheme.icon-40;
+            horizontal-stretch: 1;
+            background: transparent;
+
+            NavItem {
+                width: 100%;
+                label: ViewState.theme_label;
+                icon: ViewState.theme_mode == 0 ? "monitor" : (AppTheme.dark ? "moon" : "sun");
+                compact: root.nav-compact;
+                has-menu: true;
+                popup-open: theme-popup.is-open;
+                clicked => { root.open-theme-menu(); }
+            }
+
+            theme-popup := PopupWindow {
+                x: root.nav-compact ? theme-host.width + AppTheme.space-8 : 0px;
+                y: root.nav-compact ? theme-host.height - root.theme-popup-h : -root.theme-popup-h - AppTheme.space-4;
+                width: root.nav-compact ? 168px : theme-host.width;
+                height: root.theme-popup-h;
+                close-policy: close-on-click-outside;
+                forward-focus: theme-keys;
+
+                theme-keys := FocusScope {
+                    key-pressed(event) => {
+                        if (event.text == Key.Escape) {
+                            theme-popup.close();
+                            return accept;
+                        }
+                        if (event.text == Key.UpArrow) {
+                            root.theme-highlighted = max(0, root.theme-highlighted - 1);
+                            return accept;
+                        }
+                        if (event.text == Key.DownArrow) {
+                            root.theme-highlighted = min(2, root.theme-highlighted + 1);
+                            return accept;
+                        }
+                        if (event.text == Key.Home) {
+                            root.theme-highlighted = 0;
+                            return accept;
+                        }
+                        if (event.text == Key.End) {
+                            root.theme-highlighted = 2;
+                            return accept;
+                        }
+                        if (event.text == Key.Return || event.text == Key.Space) {
+                            root.choose-theme(root.theme-highlighted);
+                            return accept;
+                        }
+                        return reject;
+                    }
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: AppTheme.radius-8;
+                        background: AppTheme.surface;
+                        border-width: 1px;
+                        border-color: AppTheme.line-strong;
+                        drop-shadow-blur: 18px;
+                        drop-shadow-offset-y: 4px;
+                        drop-shadow-color: AppTheme.shadow;
+
+                        VerticalLayout {
+                            padding: AppTheme.space-4;
+                            spacing: AppTheme.space-4;
+                            ThemeMenuRow {
+                                label: "Windows";
+                                icon: "monitor";
+                                selected: ViewState.theme_mode == 0;
+                                highlighted: root.theme-highlighted == 0;
+                                picked => { root.choose-theme(0); }
+                            }
+                            ThemeMenuRow {
+                                label: "Açık";
+                                icon: "sun";
+                                selected: ViewState.theme_mode == 1;
+                                highlighted: root.theme-highlighted == 1;
+                                picked => { root.choose-theme(1); }
+                            }
+                            ThemeMenuRow {
+                                label: "Koyu";
+                                icon: "moon";
+                                selected: ViewState.theme_mode == 2;
+                                highlighted: root.theme-highlighted == 2;
+                                picked => { root.choose-theme(2); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        NavItem {
+            label: "Ayarlar ve hakkında";
+            icon: "info";
+            shortcut: "F1";
+            current: ViewState.is_about;
+            compact: root.nav-compact;
+            clicked => { ViewState.open_about(); }
+        }
+
+        if !root.nav-compact : HorizontalLayout {
+            padding-left: AppTheme.space-8;
+            padding-top: AppTheme.space-4;
+            Text {
+                text: ViewState.update_available
+                    ? "v" + ViewState.app_version + " → v" + ViewState.update_latest_version
+                    : "Sürüm " + ViewState.app_version + "  ·  Açık kaynak";
+                color: ViewState.update_available ? AppTheme.accent-text : AppTheme.text-3;
+                font-size: AppTheme.font-12;
+                font-weight: ViewState.update_available ? 600 : 400;
+                horizontal-alignment: left;
+                overflow: elide;
+            }
+        }
+    }
+}

@@ -1,0 +1,305 @@
+import { AppCheck, InputSupport } from "../inputs.slint";
+import { SplitScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { AppIcon } from "../icons.slint";
+import { ActionButton, Card, Muted, HintLine, LabelText, FieldRow, TextField, AreaField, ComboField, SearchComboField, IconTile, DocHistoryItem, Panel } from "../controls.slint";
+import { DateField } from "../calendar.slint";
+import { ViewState } from "../view_state.slint";
+
+export component AdditionalScreen inherits SplitScroll {
+    main-min: 540px;
+    side-min: 300px;
+    in property <length> window-width;
+    in property <length> window-height;
+    property <int> focus-tick: ViewState.focus_revision;
+    property <bool> focus-pending: false;
+    property <bool> scroll-pending: false;
+    property <string> focus-key: "";
+
+    init => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    changed focus-tick => {
+        if (ViewState.focus_field != "") {
+            root.focus-key = ViewState.focus_field;
+            root.focus-pending = true;
+        }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.focus-pending;
+        triggered => {
+            root.focus-pending = false;
+            root.start-focus();
+        }
+    }
+    Timer {
+        interval: 32ms;
+        running: root.scroll-pending;
+        triggered => {
+            root.scroll-pending = false;
+            root.scroll-to-focused();
+        }
+    }
+    function label-for(key: string) -> string {
+        if key == "PetitionDaysText" || key == "Extension1DaysText" || key == "Extension2DaysText" { return "Ek süre (gün)"; }
+        if key == "PetitionDateText" || key == "Extension1DateText" || key == "Extension2DateText" { return "Ek süre kayıt tarihi"; }
+        if key == "PetitionReason" { return "Talep gerekçesi"; }
+        return "";
+    }
+    function start-focus() {
+        let key = root.focus-key;
+        if (key == "" || ViewState.focus_field != key) { return; }
+        let label = root.label-for(key);
+        if (label != "") {
+            InputSupport.focus-label = label;
+            InputSupport.focus-revision = InputSupport.focus-revision + 1;
+            root.scroll-pending = true;
+            if ViewState.focus_field == key { ViewState.focus_field = ""; }
+        }
+        root.focus-key = "";
+    }
+    function scroll-to-focused() {
+        let y = InputSupport.focused-y;
+        let pos = y - root.absolute-position.y;
+        if (pos < 48px || pos > root.visible-height - 64px) {
+            let range = max(0px, root.content-height - root.visible-height);
+            let offset = y - root.absolute-position.y - root.content-y;
+            root.content-y = clamp(-offset + AppTheme.space-24 + AppTheme.space-16, -range, 0px);
+        }
+    }
+
+    vertical-stretch: 1;
+    FlexboxLayout {
+        height: root.canvas-height;
+        cross-axis-line-alignment: start;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-16;
+        spacing: AppTheme.space-16;
+        alignment: stretch;
+        cross-axis-alignment: start;
+        flex-wrap: wrap;
+        main-column := Card {
+            width: root.main-width;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-8;
+                HorizontalLayout {
+                    padding-bottom: AppTheme.space-4;
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile { icon: "inbox"; box: AppTheme.icon-34; }
+                    Text { text: "Ek belgeler"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                }
+                if ViewState.case_closed_reason != "" : Text {
+                    text: ViewState.case_closed_reason;
+                    color: AppTheme.text-3;
+                    font-size: AppTheme.font-12;
+                }
+                FieldRow {
+                    ComboField {
+                        horizontal-stretch: 1;
+                        min-width: 190px;
+                        pref-w: 200px;
+                        label: "Belge türü";
+                        options: ViewState.additional_type_options;
+                        current <=> ViewState.additional_type_index;
+                        read-only: ViewState.is_case_closed;
+                        selected(value) => { ViewState.additional_type_changed(ViewState.additional_type_index); }
+                    }
+                    if (ViewState.additional_type_index != 0 && ViewState.additional_type_index != 4) : ComboField {
+                        horizontal-stretch: 1;
+                        min-width: 190px;
+                        pref-w: 200px;
+                        label: "Taraf";
+                        options: ViewState.supplementary_parties;
+                        current <=> ViewState.supplementary_party_index;
+                        required: true;
+                        read-only: ViewState.is_case_closed;
+                        selected(value) => { ViewState.supplementary_party_changed(); }
+                    }
+                }
+
+                // Extension petition form
+                if ViewState.additional_type_index == 0 : VerticalLayout {
+                    spacing: AppTheme.space-8;
+                    if ViewState.petition_context_notice != "" : Panel {
+                        horizontal-stretch: 1;
+                        border-color: AppTheme.accent-line;
+                        background: AppTheme.accent-soft;
+                        HorizontalLayout {
+                            padding: AppTheme.space-12;
+                            spacing: AppTheme.space-8;
+                            cross-axis-alignment: center;
+                            AppIcon { name: "check-circle"; size: 15px; tint: AppTheme.accent-text; }
+                            Text {
+                                text: ViewState.petition_context_notice;
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-12;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                    }
+                    FieldRow {
+                        ComboField {
+                            horizontal-stretch: 1;
+                            min-width: 190px;
+                            pref-w: 200px;
+                            label: "Talep türü";
+                            options: ViewState.petition_type_options;
+                            current <=> ViewState.petition_type_index;
+                            read-only: ViewState.is_case_closed;
+                            selected(value) => { ViewState.petition_type_changed(); }
+                        }
+                        petition-days-field := TextField { horizontal-stretch: 1; min-width: 190px; pref-w: 200px; label: "Ek süre (gün)"; placeholder: "1-20"; value <=> ViewState.petition_days_text; error: ViewState.err_petition_days; required: true; read-only: ViewState.is_case_closed; edited(v) => { ViewState.live_edited("petition.days", v); } }
+                    }
+                    if ViewState.petition_type_index == 1 && ViewState.is_second_petition_blocked : HintLine { hint: ViewState.first_extension_required_message; }
+                    petition-date-slot := VerticalLayout {
+                        if ViewState.is_case_closed : TextField { horizontal-stretch: 1; pref-w: 200px; label: "Ek süre kayıt tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.petition_date_text; error: ViewState.err_petition_date; read-only: true; }
+                        if !ViewState.is_case_closed : DateField { horizontal-stretch: 1; pref-w: 200px; label: "Ek süre kayıt tarihi"; placeholder: "gg.aa.yyyy"; value <=> ViewState.petition_date_text; error: ViewState.err_petition_date; picker-date: ViewState.cal_petition_date; today-date: ViewState.today_date; viewport-width: root.window-width; viewport-height: root.window-height; edited(v) => { ViewState.live_edited("petition.date", v); } }
+                    }
+                    petition-reason-field := AreaField { label: "Talep gerekçesi"; pref-w: 300px; value <=> ViewState.petition_reason; placeholder: "Örn. ortak görüşme tarihi belirlenememesi"; required: true; read-only: ViewState.is_case_closed; }
+                    Panel {
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            padding: AppTheme.space-12;
+                            spacing: AppTheme.space-8;
+                            cross-axis-alignment: start;
+                            AppIcon { name: "info"; size: 15px; tint: AppTheme.accent-text; }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: AppTheme.space-4;
+                                Text { text: ViewState.petition_deadline_label; color: AppTheme.text; font-size: AppTheme.font-14; font-weight: 600; wrap: word-wrap; }
+                                Text { text: ViewState.petition_save_hint; color: AppTheme.text-2; font-size: AppTheme.font-12; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                    if ViewState.show_remove_first_hint : HintLine { hint: ViewState.remove_first_extension_hint; }
+                    VerticalLayout {
+                        padding-top: AppTheme.space-4;
+                        spacing: AppTheme.space-8;
+                        FlexboxLayout {
+                            spacing: AppTheme.space-8;
+                            flex-wrap: wrap;
+                            ActionButton {
+                                label: "Belgeyi oluştur";
+                                icon: "file-check";
+                                primary: true;
+                                enabled: ViewState.can_generate_additional && !ViewState.generation_active;
+                                clicked => { ViewState.generate_additional_document(); }
+                            }
+                        }
+                        if ViewState.additional_disabled_reason != "" : Text {
+                            text: ViewState.additional_disabled_reason;
+                            color: AppTheme.text-3;
+                            font-size: AppTheme.font-12;
+                            wrap: word-wrap;
+                        }
+                        if ViewState.show_remove_extension : FlexboxLayout {
+                            spacing: AppTheme.space-8;
+                            flex-wrap: wrap;
+                            ActionButton { label: "Ek süreyi kaldır"; icon: "trash"; danger: true; enabled: !ViewState.is_case_closed; clicked => { ViewState.remove_recorded_extension(); } }
+                        }
+                    }
+                }
+
+                // Supplementary form
+                if ViewState.additional_type_index != 0 : VerticalLayout {
+                    spacing: AppTheme.space-8;
+                    if ViewState.additional_type_index == 2 : TextField {
+                        label: "Bulunduğu ceza infaz kurumu";
+                        pref-w: 320px;
+                        value <=> ViewState.supp_prison;
+                        placeholder: "Ceza infaz kurumunun adı";
+                        read-only: ViewState.is_case_closed;
+                    }
+                    if ViewState.additional_type_index == 3 : SearchComboField {
+                        label: "Talimatın gönderileceği başsavcılık";
+                        pref-w: 320px;
+                        placeholder: "Başsavcılık seçin (örn. Ankara Batı)";
+                        search-placeholder: "İl, ilçe veya adliye ara…";
+                        suggestions: ViewState.supp_authority_suggestions;
+                        footer-text: ViewState.supp_authority_footer;
+                        viewport-width: root.window-width;
+                        viewport-height: root.window-height;
+                        value <=> ViewState.supp_authority;
+                        read-only: ViewState.is_case_closed;
+                        query-changed(query) => { ViewState.supp_authority_query_changed(query); }
+                        selected(value) => { ViewState.supp_authority_selected(value); }
+                    }
+                    if ViewState.additional_type_index == 4 : VerticalLayout {
+                        spacing: AppTheme.space-8;
+                        LabelText { text: "Tebligat yapılacak taraflar"; }
+                        Muted { text: ViewState.service_summary; }
+                        for party in ViewState.service_parties : HorizontalLayout {
+                            height: AppTheme.input-height;
+                            cross-axis-alignment: center;
+                            AppCheck {
+                                text: party.label;
+                                checked: party.selected;
+                                enabled: !ViewState.is_case_closed;
+                                toggled => { ViewState.toggle_service_party(party.id); }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        padding-top: AppTheme.space-4;
+                        spacing: AppTheme.space-8;
+                        FlexboxLayout {
+                            spacing: AppTheme.space-8;
+                            flex-wrap: wrap;
+                            ActionButton {
+                                label: "Belgeyi oluştur";
+                                icon: "file-check";
+                                primary: true;
+                                enabled: ViewState.can_generate_additional && !ViewState.generation_active;
+                                clicked => { ViewState.generate_additional_document(); }
+                            }
+                        }
+                        if ViewState.additional_disabled_reason != "" : Text {
+                            text: ViewState.additional_disabled_reason;
+                            color: AppTheme.text-3;
+                            font-size: AppTheme.font-12;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+        side-column := Card {
+            width: root.side-width;
+            VerticalLayout {
+                padding: AppTheme.space-16;
+                padding-top: AppTheme.space-24;
+                spacing: AppTheme.space-8;
+                // Yükseklik sol karttaki simgeli başlıkla aynıdır; iki başlık aynı hizada durur.
+                Text { height: AppTheme.icon-34; vertical-alignment: center; text: "Oluşturulan belgeler"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                if ViewState.additional_docs.length == 0 : Panel {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: AppTheme.space-16;
+                        spacing: AppTheme.space-4;
+                        alignment: center;
+                        Text { text: "Henüz ek belge oluşturulmadı"; color: AppTheme.text-2; font-size: AppTheme.font-14; font-weight: 600; horizontal-alignment: center; }
+                        Text { text: "Oluşturulan belgeler burada listelenir."; color: AppTheme.text-3; font-size: AppTheme.font-12; horizontal-alignment: center; }
+                    }
+                }
+                for doc in ViewState.additional_docs : DocHistoryItem {
+                    doc_row: doc;
+                    compact: true;
+                    open_docx => { ViewState.open_docx(doc.id); }
+                    open_pdf => { ViewState.open_pdf(doc.id); }
+                }
+            }
+        }
+    }
+}

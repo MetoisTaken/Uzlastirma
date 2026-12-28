@@ -6,6 +6,7 @@ members = [
     "crates/persistence",
     "crates/documents",
     "crates/app-core",
+    "crates/ui",
 ]
 
 [workspace.package]

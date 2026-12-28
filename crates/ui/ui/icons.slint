@@ -1,0 +1,131 @@
+import { AppTheme } from "theme.slint";
+
+// ---------------------------------------------------------------------------
+// Vector icons (24x24 line glyphs, stroked in the element's own coordinate space)
+// ---------------------------------------------------------------------------
+
+export component Glyph inherits Path {
+    in property <length> size: 18px;
+    in property <brush> tint: AppTheme.text-2;
+    x: 0;
+    y: 0;
+    width: root.size;
+    height: root.size;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    fill: transparent;
+    stroke: root.tint;
+    stroke-width: 1.9px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+export component IconHome inherits Glyph { commands: "M3 10.5 L12 3 L21 10.5 V20 A1 1 0 0 1 20 21 H15 V14 H9 V21 H4 A1 1 0 0 1 3 20 Z"; }
+export component IconUser inherits Glyph { commands: "M20 21 V19 A4 4 0 0 0 16 15 H8 A4 4 0 0 0 4 19 V21 M16 7 A4 4 0 1 1 8 7 A4 4 0 1 1 16 7 Z"; }
+export component IconArchive inherits Glyph { commands: "M21 8 V21 H3 V8 M1 3 H23 V8 H1 Z M10 12 H14"; }
+export component IconExternal inherits Glyph { commands: "M18 13 V19 A2 2 0 0 1 16 21 H5 A2 2 0 0 1 3 19 V8 A2 2 0 0 1 5 6 H11 M15 3 H21 V9 M10 14 L21 3"; }
+export component IconPlus inherits Glyph { commands: "M12 5 V19 M5 12 H19"; }
+export component IconSun inherits Glyph { commands: "M16 12 A4 4 0 1 1 8 12 A4 4 0 1 1 16 12 Z M12 2 V4 M12 20 V22 M4.9 4.9 L6.3 6.3 M17.7 17.7 L19.1 19.1 M2 12 H4 M20 12 H22 M4.9 19.1 L6.3 17.7 M17.7 6.3 L19.1 4.9"; }
+export component IconMoon inherits Glyph { commands: "M21 12.8 A9 9 0 1 1 11.2 3 A7 7 0 0 0 21 12.8 Z"; }
+export component IconMonitor inherits Glyph { commands: "M4 4 H20 A1 1 0 0 1 21 5 V16 A1 1 0 0 1 20 17 H4 A1 1 0 0 1 3 16 V5 A1 1 0 0 1 4 4 Z M8 21 H16 M12 17 V21"; }
+export component IconSearch inherits Glyph { commands: "M18 11 A7 7 0 1 1 4 11 A7 7 0 1 1 18 11 Z M21 21 L16.65 16.65"; }
+export component IconFolder inherits Glyph { commands: "M22 19 A2 2 0 0 1 20 21 H4 A2 2 0 0 1 2 19 V5 A2 2 0 0 1 4 3 H9 L11 6 H20 A2 2 0 0 1 22 8 Z"; }
+export component IconSave inherits Glyph { commands: "M19 21 H5 A2 2 0 0 1 3 19 V5 A2 2 0 0 1 5 3 H16 L21 8 V19 A2 2 0 0 1 19 21 Z M17 21 V13 H7 V21 M7 3 V8 H15"; }
+export component IconBack inherits Glyph { commands: "M19 12 H5 M12 19 L5 12 L12 5"; }
+export component IconFile inherits Glyph { commands: "M14 2 H6 A2 2 0 0 0 4 4 V20 A2 2 0 0 0 6 22 H18 A2 2 0 0 0 20 20 V8 Z M14 2 V8 H20 M16 13 H8 M16 17 H8 M10 9 H8"; }
+export component IconFileCheck inherits Glyph { commands: "M14 2 H6 A2 2 0 0 0 4 4 V20 A2 2 0 0 0 6 22 H18 A2 2 0 0 0 20 20 V8 Z M14 2 V8 H20 M9 15 L11 17 L15 13"; }
+export component IconEdit inherits Glyph { commands: "M12 20 H21 M16.5 3.5 A2.12 2.12 0 0 1 19.5 6.5 L7 19 L3 20 L4 16 Z"; }
+export component IconTrash inherits Glyph { commands: "M3 6 H21 M8 6 V4 A1 1 0 0 1 9 3 H15 A1 1 0 0 1 16 4 V6 M19 6 L18 20 A2 2 0 0 1 16 22 H8 A2 2 0 0 1 6 20 L5 6 M10 11 V17 M14 11 V17"; }
+export component IconChevronDown inherits Glyph { commands: "M6 9 L12 15 L18 9"; }
+export component IconChevronRight inherits Glyph { commands: "M9 6 L15 12 L9 18"; }
+export component IconChevronLeft inherits Glyph { commands: "M15 6 L9 12 L15 18"; }
+export component IconCheck inherits Glyph { commands: "M20 6 L9 17 L4 12"; }
+export component IconClose inherits Glyph { commands: "M18 6 L6 18 M6 6 L18 18"; }
+export component IconInfo inherits Glyph { commands: "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 Z M12 16 V12 M12 8 H12.01"; }
+export component IconCheckCircle inherits Glyph { commands: "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 Z M8 12 L11 15 L16 9.5"; }
+export component IconCloseCircle inherits Glyph { commands: "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 Z M15 9 L9 15 M9 9 L15 15"; }
+export component IconAlert inherits Glyph { commands: "M10.3 3.9 L1.8 18 A2 2 0 0 0 3.5 21 H20.5 A2 2 0 0 0 22.2 18 L13.7 3.9 A2 2 0 0 0 10.3 3.9 Z M12 9 V13 M12 17 H12.01"; }
+export component IconClock inherits Glyph { commands: "M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 Z M12 6 V12 L16 14"; }
+export component IconCopy inherits Glyph { commands: "M11 9 H20 A1 1 0 0 1 21 10 V21 A1 1 0 0 1 20 22 H11 A1 1 0 0 1 10 21 V10 A1 1 0 0 1 11 9 Z M6 15 H5 A1 1 0 0 1 4 14 V3 A1 1 0 0 1 5 2 H14 A1 1 0 0 1 15 3 V4"; }
+export component IconCalendar inherits Glyph { commands: "M8 2 V6 M16 2 V6 M3 9 H21 M5 4 H19 A2 2 0 0 1 21 6 V20 A2 2 0 0 1 19 22 H5 A2 2 0 0 1 3 20 V6 A2 2 0 0 1 5 4 Z"; }
+export component IconShield inherits Glyph { commands: "M12 22 A1 1 0 0 0 12.4 22 C19 20 22 15 22 9 V4 L12 1 L2 4 V9 C2 15 5 20 11.6 22 Z M9 12 L11 14 L15 10"; }
+export component IconRestore inherits Glyph { commands: "M1 4 V10 H7 M3.5 15 A9 9 0 1 0 5.5 6.2 L1 10"; }
+export component IconInbox inherits Glyph { commands: "M22 12 H16 L14 15 H10 L8 12 H2 M5.5 5 H18.5 L22 12 V18 A2 2 0 0 1 20 20 H4 A2 2 0 0 1 2 18 V12 Z"; }
+export component IconLock inherits Glyph { commands: "M5 11 H19 A2 2 0 0 1 21 13 V20 A2 2 0 0 1 19 22 H5 A2 2 0 0 1 3 20 V13 A2 2 0 0 1 5 11 Z M7 11 V7 A5 5 0 0 1 17 7 V11"; }
+export component IconUnlock inherits Glyph { commands: "M5 11 H19 A2 2 0 0 1 21 13 V20 A2 2 0 0 1 19 22 H5 A2 2 0 0 1 3 20 V13 A2 2 0 0 1 5 11 Z M7 11 V7 A5 5 0 0 1 16.5 5.5"; }
+export component IconChart inherits Glyph { commands: "M4 20 V13 M10 20 V7 M16 20 V11 M22 20 V4 M2 20 H22"; }
+
+// Pencere başlık çubuğu kontrol simgeleri (12x12 tam dolgu geometri, tüm DPI ölçeklerinde keskin)
+export component WindowGlyph inherits Path {
+    in property <length> size: 13px;
+    in property <brush> tint: AppTheme.text;
+    in property <length> stroke-w: 1.35px;
+    x: 0;
+    y: 0;
+    width: root.size;
+    height: root.size;
+    viewbox-x: 0;
+    viewbox-y: 0;
+    viewbox-width: 12;
+    viewbox-height: 12;
+    fill: transparent;
+    stroke: root.tint;
+    stroke-width: root.stroke-w;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
+export component IconWinMinimize inherits WindowGlyph { commands: "M1 6 H11"; }
+export component IconWinMaximize inherits WindowGlyph { commands: "M1.25 1.25 H10.75 V10.75 H1.25 Z"; }
+export component IconWinRestore inherits WindowGlyph { commands: "M1.25 3.5 H8.5 V10.75 H1.25 Z M3.5 3.5 V1.25 H10.75 V8.5 H8.5"; }
+export component IconWinClose inherits WindowGlyph { commands: "M1.5 1.5 L10.5 10.5 M10.5 1.5 L1.5 10.5"; }
+export component IconMacZoom inherits WindowGlyph { commands: "M2.5 6 H9.5 M6 2.5 V9.5"; }
+
+export component AppIcon inherits Rectangle {
+    in property <string> name: "info";
+    in property <length> size: 18px;
+    in property <brush> tint: AppTheme.text-2;
+    width: root.size;
+    height: root.size;
+    background: transparent;
+    if root.name == "home" : IconHome { size: root.size; tint: root.tint; }
+    if root.name == "user" : IconUser { size: root.size; tint: root.tint; }
+    if root.name == "archive" : IconArchive { size: root.size; tint: root.tint; }
+    if root.name == "external" : IconExternal { size: root.size; tint: root.tint; }
+    if root.name == "plus" : IconPlus { size: root.size; tint: root.tint; }
+    if root.name == "sun" : IconSun { size: root.size; tint: root.tint; }
+    if root.name == "moon" : IconMoon { size: root.size; tint: root.tint; }
+    if root.name == "monitor" : IconMonitor { size: root.size; tint: root.tint; }
+    if root.name == "search" : IconSearch { size: root.size; tint: root.tint; }
+    if root.name == "folder" : IconFolder { size: root.size; tint: root.tint; }
+    if root.name == "save" : IconSave { size: root.size; tint: root.tint; }
+    if root.name == "back" : IconBack { size: root.size; tint: root.tint; }
+    if root.name == "file" : IconFile { size: root.size; tint: root.tint; }
+    if root.name == "file-check" : IconFileCheck { size: root.size; tint: root.tint; }
+    if root.name == "edit" : IconEdit { size: root.size; tint: root.tint; }
+    if root.name == "trash" : IconTrash { size: root.size; tint: root.tint; }
+    if root.name == "chevron-down" : IconChevronDown { size: root.size; tint: root.tint; }
+    if root.name == "chevron-right" : IconChevronRight { size: root.size; tint: root.tint; }
+    if root.name == "chevron-left" : IconChevronLeft { size: root.size; tint: root.tint; }
+    if root.name == "close" : IconClose { size: root.size; tint: root.tint; }
+    if root.name == "info" : IconInfo { size: root.size; tint: root.tint; }
+    if root.name == "check-circle" : IconCheckCircle { size: root.size; tint: root.tint; }
+    if root.name == "close-circle" : IconCloseCircle { size: root.size; tint: root.tint; }
+    if root.name == "alert" : IconAlert { size: root.size; tint: root.tint; }
+    if root.name == "clock" : IconClock { size: root.size; tint: root.tint; }
+    if root.name == "copy" : IconCopy { size: root.size; tint: root.tint; }
+    if root.name == "calendar" : IconCalendar { size: root.size; tint: root.tint; }
+    if root.name == "shield" : IconShield { size: root.size; tint: root.tint; }
+    if root.name == "restore" : IconRestore { size: root.size; tint: root.tint; }
+    if root.name == "inbox" : IconInbox { size: root.size; tint: root.tint; }
+    if root.name == "lock" : IconLock { size: root.size; tint: root.tint; }
+    if root.name == "unlock" : IconUnlock { size: root.size; tint: root.tint; }
+    if root.name == "chart" : IconChart { size: root.size; tint: root.tint; }
+    if root.name == "" : IconInfo { size: root.size; tint: root.tint; }
+}
+
+// ---------------------------------------------------------------------------
+// Buttons, chips, cards, typography
+// ---------------------------------------------------------------------------

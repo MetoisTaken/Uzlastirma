@@ -1,0 +1,81 @@
+import { AppTheme } from "theme.slint";
+
+export component AppScroll {
+    out property <length> visible-width <=> viewport.width;
+    out property <length> visible-height <=> viewport.height;
+    in-out property <length> content-width <=> viewport.content-width;
+    in-out property <length> content-height <=> viewport.content-height;
+    in-out property <length> content-x <=> viewport.content-x;
+    in-out property <length> content-y <=> viewport.content-y;
+
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    preferred-width: 100%;
+    preferred-height: 100%;
+
+    viewport := Flickable {
+        width: parent.width;
+        height: parent.height;
+        mouse-drag-pan-enabled: false;
+        @children
+    }
+
+    track := TouchArea {
+        x: parent.width - self.width;
+        width: AppTheme.space-12 + AppTheme.space-4;
+        height: parent.height;
+        visible: root.content-height > root.visible-height;
+        property <length> start-y;
+        property <length> start-scroll;
+        property <length> range: max(0px, root.content-height - root.visible-height);
+        property <length> travel: max(1px, self.height - thumb.height);
+
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                if self.mouse-y < thumb.y || self.mouse-y > thumb.y + thumb.height {
+                    root.content-y = -clamp((self.mouse-y - thumb.height / 2) * self.range / self.travel, 0px, self.range);
+                }
+                self.start-y = self.mouse-y;
+                self.start-scroll = root.content-y;
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.content-y = clamp(self.start-scroll - (self.mouse-y - self.start-y) * self.range / self.travel, -self.range, 0px);
+            }
+        }
+        scroll-event(event) => {
+            let next = clamp(root.content-y + event.delta-y, -self.range, 0px);
+            if next == root.content-y { return reject; }
+            root.content-y = next;
+            return accept;
+        }
+
+        thumb := Rectangle {
+            width: parent.has-hover || parent.pressed ? AppTheme.space-8 : AppTheme.space-4;
+            height: min(parent.height, max(AppTheme.space-24, parent.height * root.visible-height / max(1px, root.content-height)));
+            x: parent.width - self.width - AppTheme.space-4;
+            y: parent.range > 0px ? clamp(-root.content-y / parent.range, 0, 1) * (parent.height - self.height) : 0px;
+            border-radius: AppTheme.radius-4;
+            background: AppTheme.input-line;
+            animate width { duration: 100ms; enabled: AppTheme.motion; }
+        }
+    }
+}
+
+// Geniş pencerede yan yana, dar pencerede alt alta iki sütun. Slint, sarılan bir
+// satırı başka bir FlexboxLayout içinde ölçerken sarılmamış sayar; preferred-height eksik çıkar ve sayfanın
+// altı kesilir. Bu yüzden sayfa boyu, yerleşmiş sütunların gerçek alt kenarından (main-end, side-end) alınır.
+export component SplitScroll inherits AppScroll {
+    in property <length> page-pad;
+    in property <length> main-min;
+    in property <length> side-min;
+    in property <length> main-end;
+    in property <length> side-end;
+    out property <length> canvas-height: 20000px;
+    content-height: max(root.main-end, root.side-end) + AppTheme.space-24;
+    property <length> inner: min(root.visible-width, AppTheme.content-max) - 2 * root.page-pad;
+    property <length> spare: root.inner - AppTheme.space-16 - root.main-min - root.side-min;
+    out property <length> main-width: root.spare < 0px ? root.inner : root.main-min + root.spare * 0.7;
+    out property <length> side-width: root.spare < 0px ? root.inner : root.side-min + root.spare * 0.3;
+}

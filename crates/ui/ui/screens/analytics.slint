@@ -1,0 +1,533 @@
+import { AppScroll } from "../scroll.slint";
+import { AppTheme, ChartBarRow, OutcomeRow, DisbursementRow } from "../theme.slint";
+import { AppCombo } from "../inputs.slint";
+import { AppIcon } from "../icons.slint";
+import { ActionButton, Card, Field, FieldRow, TextField, Chip, IconTile, HLine, Muted } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+component KpiCard inherits Card {
+    in property <string> title;
+    in property <string> value;
+    in property <string> subtitle;
+    in property <string> icon: "chart";
+    in property <bool> highlight: false;
+
+    horizontal-stretch: 1;
+    min-width: 210px;
+    border-color: root.highlight ? AppTheme.accent-line : AppTheme.line;
+    background: root.highlight ? AppTheme.accent-soft : AppTheme.surface;
+
+    VerticalLayout {
+        padding: AppTheme.space-16;
+        spacing: AppTheme.space-8;
+        HorizontalLayout {
+            spacing: AppTheme.space-8;
+            cross-axis-alignment: center;
+            Text {
+                text: root.title;
+                color: root.highlight ? AppTheme.accent-text : AppTheme.text-2;
+                font-size: AppTheme.font-12;
+                font-weight: 700;
+                letter-spacing: AppTheme.caps-tracking;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            AppIcon {
+                name: root.icon;
+                size: 16px;
+                tint: root.highlight ? AppTheme.accent-text : AppTheme.text-3;
+            }
+        }
+        Text {
+            text: root.value;
+            color: AppTheme.text;
+            font-size: AppTheme.font-24;
+            font-weight: 700;
+            overflow: elide;
+        }
+        Text {
+            text: root.subtitle;
+            color: AppTheme.text-2;
+            font-size: AppTheme.font-12;
+            wrap: word-wrap;
+        }
+    }
+}
+
+component ToneBar inherits Rectangle {
+    in property <OutcomeRow> item;
+    property <color> fill-color:
+        item.tone == "success" ? AppTheme.success-text
+        : item.tone == "accent" ? AppTheme.accent
+        : item.tone == "warning" ? AppTheme.warning-text
+        : item.tone == "danger" ? AppTheme.danger
+        : AppTheme.text-3;
+
+    height: self.preferred-height;
+    background: transparent;
+    VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            spacing: AppTheme.space-8;
+            Text {
+                text: root.item.label;
+                color: AppTheme.text;
+                font-size: AppTheme.font-12;
+                font-weight: 600;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.count_text + "  ·  " + root.item.percent_text;
+                color: AppTheme.text-2;
+                font-size: AppTheme.font-12;
+                font-weight: 600;
+            }
+        }
+        Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: AppTheme.surface-2;
+            clip: true;
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                height: parent.height;
+                width: max(6px, parent.width * clamp(root.item.ratio, 0.0, 1.0));
+                border-radius: 4px;
+                background: root.fill-color;
+                animate width { duration: 180ms; easing: ease-out; enabled: AppTheme.motion; }
+            }
+        }
+    }
+}
+
+export component AnalyticsScreen inherits AppScroll {
+    in property <length> page-pad;
+    property <length> inner-width: min(root.visible-width, AppTheme.content-max);
+    property <bool> narrow: root.inner-width - 2 * root.page-pad < 880px;
+
+    vertical-stretch: 1;
+
+    VerticalLayout {
+        height: self.preferred-height;
+        width: root.inner-width;
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-24;
+        padding-bottom: AppTheme.space-24;
+        spacing: AppTheme.space-16;
+
+        // Başlık ve eylemler
+        HorizontalLayout {
+            spacing: AppTheme.space-12;
+            cross-axis-alignment: center;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: AppTheme.space-4;
+                Text {
+                    text: "Analiz ve Reddiyatlar";
+                    color: AppTheme.text;
+                    font-size: AppTheme.font-24;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+                Text {
+                    text: "UYAP reddiyat ödemeleri, vergi kesintileri, yıllık/aylık gelir grafikleri ve uzlaşma istatistikleri.";
+                    color: AppTheme.text-2;
+                    font-size: AppTheme.font-14;
+                    wrap: word-wrap;
+                }
+            }
+            ActionButton {
+                label: ViewState.uyap_syncing ? "Aktarılıyor…" : "Tüm geçmişi aktar (20 yıl)";
+                icon: "restore";
+                enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+                clicked => { ViewState.sync_uyap_full_history(); }
+            }
+            ActionButton {
+                label: "CSV dışa aktar";
+                icon: "file";
+                enabled: ViewState.an_rows.length > 0;
+                clicked => { ViewState.export_analytics_csv(); }
+            }
+        }
+
+        // Filtre çubuğu
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-16;
+                spacing: AppTheme.space-12;
+                FieldRow {
+                    Field {
+                        horizontal-stretch: 0;
+                        min-width: 150px;
+                        pref-w: 165px;
+                        label: "Yıl";
+                        reserve-message: false;
+                        Rectangle {
+                            height: AppTheme.input-height;
+                            AppCombo {
+                                x: 0px;
+                                width: parent.width;
+                                label: "Yıl";
+                                model: ViewState.an_year_options;
+                                current-index <=> ViewState.an_year_index;
+                                selected(v) => { ViewState.analytics_year_changed(ViewState.an_year_index); }
+                            }
+                        }
+                    }
+                    Field {
+                        horizontal-stretch: 0;
+                        min-width: 170px;
+                        pref-w: 195px;
+                        label: "Adliye / Birim";
+                        reserve-message: false;
+                        Rectangle {
+                            height: AppTheme.input-height;
+                            AppCombo {
+                                x: 0px;
+                                width: parent.width;
+                                label: "Adliye / Birim";
+                                model: ViewState.an_agency_options;
+                                current-index <=> ViewState.an_agency_index;
+                                selected(v) => { ViewState.analytics_agency_changed(ViewState.an_agency_index); }
+                            }
+                        }
+                    }
+                    Field {
+                        horizontal-stretch: 0;
+                        min-width: 185px;
+                        pref-w: 205px;
+                        label: "Ödeme durumu";
+                        reserve-message: false;
+                        Rectangle {
+                            height: AppTheme.input-height;
+                            AppCombo {
+                                x: 0px;
+                                width: parent.width;
+                                label: "Ödeme durumu";
+                                model: ViewState.an_status_options;
+                                current-index <=> ViewState.an_status_index;
+                                selected(v) => { ViewState.analytics_status_changed(ViewState.an_status_index); }
+                            }
+                        }
+                    }
+                    TextField {
+                        horizontal-stretch: 1;
+                        min-width: 200px;
+                        pref-w: 240px;
+                        label: "Reddiyat ara";
+                        reserve-message: false;
+                        value <=> ViewState.an_search_text;
+                        placeholder: "Dosya no, adliye veya durum…";
+                        edited(t) => { ViewState.analytics_search_edited(t); }
+                    }
+                }
+            }
+        }
+
+        // KPI özet kartları
+        FieldRow {
+            KpiCard {
+                title: "NET YATIRILAN";
+                value: ViewState.an_net_total;
+                subtitle: ViewState.an_gross_sub;
+                icon: "check-circle";
+                highlight: true;
+            }
+            KpiCard {
+                title: "VERGİ KESİNTİSİ";
+                value: ViewState.an_tax_total;
+                subtitle: ViewState.an_tax_sub;
+                icon: "info";
+            }
+            KpiCard {
+                title: "UZLAŞMA BAŞARISI";
+                value: ViewState.an_agreement_rate;
+                subtitle: ViewState.an_agreement_sub;
+                icon: "chart";
+            }
+            KpiCard {
+                title: "ÖDEME AŞAMASINDA";
+                value: ViewState.an_payment_ready;
+                subtitle: ViewState.an_payment_sub;
+                icon: "clock";
+            }
+        }
+
+        // Grafikler: Dönemlik Gelir Çubuk Grafiği + Sonuç/Adliye Dağılımı
+        FlexboxLayout {
+            spacing: AppTheme.space-16;
+            flex-wrap: wrap;
+
+            // Sol: Yıllık veya Aylık Kazanç Çubuk Grafiği
+            Card {
+                horizontal-stretch: 1;
+                min-width: 380px;
+                preferred-width: root.narrow ? root.inner-width - 2 * root.page-pad : (root.inner-width - 2 * root.page-pad - AppTheme.space-16) * 0.58;
+                VerticalLayout {
+                    padding: AppTheme.space-16;
+                    spacing: AppTheme.space-12;
+                    HorizontalLayout {
+                        spacing: AppTheme.space-8;
+                        cross-axis-alignment: center;
+                        Text {
+                            text: ViewState.an_period_title;
+                            color: AppTheme.text;
+                            font-size: AppTheme.font-16;
+                            font-weight: 600;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        Muted {
+                            text: ViewState.an_year_index == 0 ? "Aylık görünüm için yıl seçin" : "Seçili yıl (12 ay)";
+                        }
+                    }
+                    HLine { }
+                    if ViewState.an_period_bars.length == 0 : Rectangle {
+                        height: 196px;
+                        background: transparent;
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: AppTheme.space-8;
+                            Muted {
+                                text: "Henüz reddiyat verisi yok. Sağ üstten UYAP eşitle diyerek tüm geçmiş reddiyatlarınızı çekebilirsiniz.";
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                    if ViewState.an_period_bars.length > 0 : HorizontalLayout {
+                        height: 212px;
+                        spacing: 6px;
+                        padding-top: AppTheme.space-8;
+                        for bar in ViewState.an_period_bars : VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Text {
+                                text: bar.value_text;
+                                color: AppTheme.text-2;
+                                font-size: 11px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                height: 16px;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                vertical-stretch: 1;
+                                background: transparent;
+                                Rectangle {
+                                    x: (parent.width - self.width) / 2;
+                                    width: min(parent.width - 4px, 38px);
+                                    height: bar.ratio > 0.001 ? max(6px, parent.height * clamp(bar.ratio, 0.0, 1.0)) : 2px;
+                                    y: parent.height - self.height;
+                                    border-radius: 5px;
+                                    background: bar.ratio > 0.001 ? AppTheme.accent : AppTheme.surface-3;
+                                    animate height { duration: 180ms; easing: ease-out; enabled: AppTheme.motion; }
+                                }
+                            }
+                            Text {
+                                text: bar.label;
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-12;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                height: 16px;
+                            }
+                            Text {
+                                text: bar.secondary_text;
+                                color: AppTheme.text-3;
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                height: 14px;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sağ: Uzlaşma Sonuç Dağılımı & Adliye Dağılımı
+            Card {
+                horizontal-stretch: 1;
+                min-width: 320px;
+                preferred-width: root.narrow ? root.inner-width - 2 * root.page-pad : (root.inner-width - 2 * root.page-pad - AppTheme.space-16) * 0.42 - 1px;
+                VerticalLayout {
+                    padding: AppTheme.space-16;
+                    spacing: AppTheme.space-12;
+                    Text {
+                        text: "Uzlaşma Sonuç Dağılımı";
+                        color: AppTheme.text;
+                        font-size: AppTheme.font-16;
+                        font-weight: 600;
+                    }
+                    HLine { }
+                    if ViewState.an_outcome_rows.length == 0 : Muted {
+                        text: "Seçili filtrede tamamlanmış dosya bulunmuyor.";
+                    }
+                    for row in ViewState.an_outcome_rows : ToneBar { item: row; }
+
+                    if ViewState.an_agency_bars.length > 0 : VerticalLayout {
+                        padding-top: AppTheme.space-8;
+                        spacing: AppTheme.space-8;
+                        HLine { }
+                        Text {
+                            text: "Adliye Bazlı Gelir";
+                            color: AppTheme.text;
+                            font-size: AppTheme.font-14;
+                            font-weight: 600;
+                        }
+                        for ag in ViewState.an_agency_bars : VerticalLayout {
+                            spacing: 3px;
+                            HorizontalLayout {
+                                spacing: AppTheme.space-8;
+                                Text {
+                                    text: ag.label + " (" + ag.secondary_text + ")";
+                                    color: AppTheme.text;
+                                    font-size: AppTheme.font-12;
+                                    font-weight: 600;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: ag.value_text;
+                                    color: AppTheme.accent-text;
+                                    font-size: AppTheme.font-12;
+                                    font-weight: 600;
+                                }
+                            }
+                            Rectangle {
+                                height: 6px;
+                                border-radius: 3px;
+                                background: AppTheme.surface-2;
+                                Rectangle {
+                                    x: 0px;
+                                    y: 0px;
+                                    height: parent.height;
+                                    width: max(6px, parent.width * clamp(ag.ratio, 0.0, 1.0));
+                                    border-radius: 3px;
+                                    background: AppTheme.accent;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Reddiyatlar Tablosu
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-16;
+                spacing: AppTheme.space-12;
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile { icon: "file-check"; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 2px;
+                        Text {
+                            text: "Dosya Reddiyatları";
+                            color: AppTheme.text;
+                            font-size: AppTheme.font-16;
+                            font-weight: 600;
+                        }
+                        Text {
+                            text: ViewState.an_table_summary;
+                            color: AppTheme.text-2;
+                            font-size: AppTheme.font-12;
+                        }
+                    }
+                }
+                HLine { }
+
+                if ViewState.an_rows.length == 0 : VerticalLayout {
+                    padding-top: AppTheme.space-16;
+                    padding-bottom: AppTheme.space-16;
+                    spacing: AppTheme.space-12;
+                    alignment: center;
+                    Muted {
+                        text: "Gösterilecek reddiyat kaydı yok. UYAP'a bağlanarak tüm geçmiş reddiyatlarınızı aktarabilirsiniz.";
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        ActionButton {
+                            label: ViewState.uyap_syncing ? "Alınıyor…" : "UYAP'tan getir";
+                            icon: "shield";
+                            primary: true;
+                            enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+                            clicked => { ViewState.sync_uyap(); }
+                        }
+                    }
+                }
+
+                if ViewState.an_rows.length > 0 : VerticalLayout {
+                    spacing: 4px;
+                    // Tablo başlığı
+                    HorizontalLayout {
+                        padding-left: AppTheme.space-12;
+                        padding-right: AppTheme.space-12;
+                        height: 28px;
+                        spacing: AppTheme.space-8;
+                        Text { text: "TARİH"; width: 88px; color: AppTheme.text-3; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        Text { text: "ADLİYE"; width: 120px; color: AppTheme.text-3; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        Text { text: "DOSYA NO"; width: 105px; color: AppTheme.text-3; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                        Text { text: "ÜCRET"; width: 105px; color: AppTheme.text-3; font-size: 11px; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
+                        Text { text: "KESİNTİ"; width: 95px; color: AppTheme.text-3; font-size: 11px; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
+                        Text { text: "NET YATIRILAN"; width: 115px; color: AppTheme.text-3; font-size: 11px; font-weight: 700; horizontal-alignment: right; vertical-alignment: center; }
+                        Text { text: "DURUM"; horizontal-stretch: 1; color: AppTheme.text-3; font-size: 11px; font-weight: 700; vertical-alignment: center; }
+                    }
+                    HLine { }
+
+                    for row in ViewState.an_rows : Rectangle {
+                        height: 40px;
+                        border-radius: AppTheme.radius-8;
+                        background: row-touch.has-hover ? AppTheme.hover : transparent;
+                        row-touch := TouchArea {
+                            mouse-cursor: row.case_id != "" ? pointer : default;
+                            clicked => {
+                                if row.case_id != "" {
+                                    ViewState.open_case(row.case_id);
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            padding-left: AppTheme.space-12;
+                            padding-right: AppTheme.space-12;
+                            spacing: AppTheme.space-8;
+                            cross-axis-alignment: center;
+                            Text { text: row.date_text; width: 88px; color: AppTheme.text-2; font-size: AppTheme.font-12; overflow: elide; }
+                            Text { text: row.agency; width: 120px; color: AppTheme.text; font-size: AppTheme.font-14; overflow: elide; }
+                            Text {
+                                text: row.dosya_no;
+                                width: 105px;
+                                color: row.case_id != "" ? AppTheme.accent-text : AppTheme.text;
+                                font-size: AppTheme.font-14;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text { text: row.fee_text; width: 105px; color: AppTheme.text-2; font-size: AppTheme.font-12; horizontal-alignment: right; overflow: elide; }
+                            Text { text: row.tax_text; width: 95px; color: AppTheme.text-3; font-size: AppTheme.font-12; horizontal-alignment: right; overflow: elide; }
+                            Text { text: row.net_text; width: 115px; color: AppTheme.text; font-size: AppTheme.font-14; font-weight: 700; horizontal-alignment: right; overflow: elide; }
+                            HorizontalLayout {
+                                horizontal-stretch: 1;
+                                alignment: start;
+                                Chip {
+                                    text: row.status_text;
+                                    bg: row.is_ready ? AppTheme.success-bg : AppTheme.surface-2;
+                                    fg: row.is_ready ? AppTheme.success-text : AppTheme.text-2;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

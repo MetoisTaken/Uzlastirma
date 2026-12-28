@@ -1,0 +1,945 @@
+import { AppTheme, AgencyOptionRow } from "theme.slint";
+import { AppScroll } from "scroll.slint";
+import { IconCheck, IconChevronDown, IconSearch, IconClose } from "icons.slint";
+import { ViewState } from "view_state.slint";
+
+export global InputSupport {
+    pure callback caret-after-mask(string, int, string) -> int;
+    pure callback next-prefix([string], int, string) -> int;
+    pure callback append-edit([string], int, string, string) -> [string];
+    in-out property <length> window-height: 900px;
+    // Hatalı alana gitme: sekme ekranı hedef etiketi yazar, eşleşen kutu odağı alır.
+    in-out property <string> focus-label: "";
+    in-out property <int> focus-revision: 0;
+    in-out property <length> focused-y: 0px;
+}
+
+export component FocusRing inherits Rectangle {
+    in property <length> radius: AppTheme.radius-4;
+    width: 100%;
+    height: 100%;
+    Rectangle {
+        x: -AppTheme.space-4;
+        y: -AppTheme.space-4;
+        width: parent.width + 2 * AppTheme.space-4;
+        height: parent.height + 2 * AppTheme.space-4;
+        border-radius: root.radius + AppTheme.space-4;
+        border-width: 2px;
+        border-color: AppTheme.accent-focus;
+    }
+}
+
+// Odak halkası kuralı yalnız burada yazılır: Tab ve basılan tuş halkayı gösterir, fare ve focus()
+// gizler; pencere veya açılan liste odağı geri verdiğinde önceki durum korunur.
+// Metin kutuları bunu kullanmaz; onlarda halka her odakta görünür.
+export component FocusArea inherits FocusScope {
+    in property <length> radius: AppTheme.radius-4;
+    in property <bool> popup-open;
+    out property <bool> has-hover: touch.has-hover;
+    out property <bool> pressed: touch.pressed;
+    out property <bool> focused-by-key: root.has-focus && root.by-key;
+    callback clicked();
+    property <bool> by-key;
+    // Onay penceresi kapanınca odağı açan denetime geri ver.
+    property <bool> started-in-dialog: false;
+    property <bool> dialog-open: ViewState.dialog_visible;
+    property <bool> remember-open: false;
+    property <string> remember-view: "";
+    property <bool> remember-by-key: false;
+    property <int> remember-focus-revision: 0;
+    property <string> remember-focus-field: "";
+    property <int> remember-search-seq: 0;
+    property <bool> restore-pending: false;
+
+    init => { root.started-in-dialog = ViewState.dialog_visible; }
+    changed dialog-open => {
+        if (!root.dialog-open && root.remember-open) { root.restore-pending = true; }
+    }
+    Timer {
+        interval: 16ms;
+        running: root.restore-pending;
+        triggered => {
+            root.restore-pending = false;
+            root.restore-focus();
+        }
+    }
+    function current-view() -> string {
+        return ViewState.is_about ? "about"
+            : ViewState.is_editor ? "editor:" + ViewState.selected_tab
+            : ViewState.is_profile ? "profile"
+            : ViewState.is_backup ? "backup"
+            : ViewState.is_data_error ? "error" : "dashboard";
+    }
+    function restore-focus() {
+        let same-place = root.current-view() == root.remember-view
+            && ViewState.focus_field == root.remember-focus-field
+            && ViewState.focus_revision == root.remember-focus-revision
+            && ViewState.search_focus_seq == root.remember-search-seq;
+        let by-key = root.remember-by-key;
+        root.remember-open = false;
+        if (same-place && root.enabled && !root.has-focus) {
+            if (by-key) { root.focus-by-key(); } else { root.focus(); }
+        }
+    }
+
+    public function note-key(event: KeyEvent) {
+        let modifier = event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Control || event.text == Key.ControlR
+            || event.text == Key.Alt || event.text == Key.AltGr || event.text == Key.Meta || event.text == Key.MetaR;
+        // Alt+Tab ile pencere değiştirmek halkayı açmasın.
+        if !modifier { root.by-key = true; }
+    }
+    public function focus-by-key() {
+        root.focus();
+        root.by-key = true;
+    }
+
+    focus-gained(reason) => {
+        if reason == FocusReason.tab-navigation { root.by-key = true; }
+        if reason == FocusReason.programmatic || reason == FocusReason.pointer-click { root.by-key = false; }
+        root.restore-pending = false;
+        root.remember-open = false;
+    }
+    focus-lost(reason) => {
+        if (ViewState.dialog_visible && !root.started-in-dialog) {
+            root.remember-open = true;
+            root.remember-view = root.current-view();
+            root.remember-by-key = root.by-key;
+            root.remember-focus-revision = ViewState.focus_revision;
+            root.remember-focus-field = ViewState.focus_field;
+            root.remember-search-seq = ViewState.search_focus_seq;
+        }
+    }
+    capture-key-pressed(event) => { root.note-key(event); return reject; }
+    key-pressed(event) => {
+        if event.text == Key.Space || event.text == Key.Return {
+            root.clicked();
+            return accept;
+        }
+        return reject;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        pointer-event(event) => { if event.kind == PointerEventKind.down { root.by-key = false; } }
+        clicked => { root.focus(); root.clicked(); }
+    }
+    FocusRing { radius: root.radius; visible: root.enabled && root.by-key && (root.has-focus || root.popup-open); }
+}
+
+component InputFrame inherits Rectangle {
+    in property <string> label;
+    in property <string> error;
+    in property <bool> enabled: true;
+    in property <bool> read-only: false;
+    in property <bool> focused;
+    in property <length> control-height: AppTheme.input-height;
+    min-height: root.control-height;
+    max-height: root.control-height;
+    preferred-height: root.control-height;
+    vertical-stretch: 0;
+    horizontal-stretch: 1;
+    border-radius: AppTheme.radius-4;
+    border-width: 1px;
+    border-color: root.error == "" ? AppTheme.input-line : AppTheme.danger;
+    background: !root.enabled ? AppTheme.disabled-bg : root.read_only ? AppTheme.surface-2 : AppTheme.surface;
+    accessible-label: root.label;
+    accessible-description: root.error;
+    accessible-enabled: root.enabled;
+
+    @children
+    FocusRing { visible: root.focused && root.enabled; }
+}
+
+component AppEdit inherits InputFrame {
+    in property <bool> multiline;
+    in property <bool> masked;
+    in property <string> placeholder-text;
+    in-out property <string> text <=> input.text;
+    callback edited(string);
+    callback accepted(string);
+    property <string> previous-text;
+    property <[string]> history;
+    property <int> history-index: -1;
+    property <int> focus-tick: InputSupport.focus_revision;
+    min-width: 64px;
+    focused: input.has-focus;
+    forward-focus: input;
+    accessible-role: text-input;
+    accessible-value: root.text;
+    accessible-placeholder-text: root.placeholder-text;
+    accessible-action-set-value(value) => {
+        if root.enabled && !root.read_only {
+            root.text = value;
+            root.edited(value);
+        }
+    }
+    accessible-action-set-selection-offsets(anchor, focus) => {
+        input.set-selection-offsets(anchor, focus);
+    }
+
+    init => { root.previous-text = root.text; }
+    changed focus-tick => {
+        if InputSupport.focus-label == root.label && root.enabled && !root.read_only {
+            InputSupport.focused-y = root.absolute-position.y;
+            input.focus();
+        }
+    }
+    changed text => {
+        if root.masked && root.previous-text != root.text {
+            root.previous-text = root.text;
+            root.history = [];
+            root.history-index = -1;
+        }
+    }
+
+    function move-history(delta: int) {
+        let next = root.history-index + delta;
+        if next < 0 || next >= root.history.length { return; }
+        let before = root.text;
+        let caret = input.cursor-position-byte-offset;
+        root.history-index = next;
+        root.text = root.history[next];
+        root.edited(root.text);
+        root.previous-text = root.text;
+        let offset = InputSupport.caret-after-mask(before, caret, root.text);
+        input.set-selection-offsets(offset, offset);
+    }
+
+    public function copy-all() {
+        let anchor = input.anchor-position-byte-offset;
+        let cursor = input.cursor-position-byte-offset;
+        let scroll-x = edit-scroll.content-x;
+        let scroll-y = edit-scroll.content-y;
+        input.select-all();
+        input.copy();
+        input.set-selection-offsets(anchor, cursor);
+        edit-scroll.content-x = scroll-x;
+        edit-scroll.content-y = scroll-y;
+    }
+
+    ContextMenuArea {
+        enabled: root.enabled;
+        Menu {
+            MenuItem {
+                title: "Geri al";
+                enabled: !root.read_only && (!root.masked || root.history-index > 0);
+                activated => { if root.masked { root.move-history(-1); } else { input.undo(); } }
+            }
+            MenuItem {
+                title: "Yinele";
+                enabled: !root.read_only && (!root.masked || root.history-index + 1 < root.history.length);
+                activated => { if root.masked { root.move-history(1); } else { input.redo(); } }
+            }
+            MenuSeparator { }
+            MenuItem { title: "Kes"; enabled: !root.read_only && input.has-selection; activated => { input.cut(); } }
+            MenuItem { title: "Kopyala"; enabled: input.has-selection; activated => { input.copy(); } }
+            MenuItem { title: "Yapıştır"; enabled: !root.read_only; activated => { input.paste(); } }
+            MenuItem { title: "Tümünü seç"; enabled: root.text != ""; activated => { input.select-all(); } }
+        }
+        edit-scroll := AppScroll {
+            y: root.multiline ? AppTheme.space-8 : 1px;
+            height: parent.height - 2 * self.y;
+            width: parent.width;
+            content-width: root.multiline ? self.visible-width : max(self.visible-width, input.width + 2 * AppTheme.space-12);
+            content-height: root.multiline ? max(self.visible-height, input.preferred-height) : self.visible-height;
+
+            Text {
+                x: AppTheme.space-12;
+                width: edit-scroll.visible-width - 2 * AppTheme.space-12;
+                height: edit-scroll.visible-height;
+                text: root.text == "" && input.preedit-text == "" ? root.placeholder-text : "";
+                color: root.enabled ? AppTheme.text-3 : AppTheme.disabled-text;
+                font-size: AppTheme.font-14;
+                vertical-alignment: root.multiline ? top : center;
+                wrap: root.multiline ? word-wrap : no-wrap;
+                overflow: elide;
+                accessible-role: none;
+            }
+
+            input := TextInput {
+                x: AppTheme.space-12;
+                width: root.multiline ? edit-scroll.visible-width - 2 * self.x :
+                    max(edit-scroll.visible-width - 2 * self.x, self.preferred-width + self.text-cursor-width);
+                height: edit-scroll.content-height;
+                single-line: !root.multiline;
+                wrap: root.multiline ? word-wrap : no-wrap;
+                vertical-alignment: root.multiline ? top : center;
+                page-height: edit-scroll.visible-height;
+                font-size: AppTheme.font-14;
+                enabled: root.enabled;
+                read-only: root.read_only;
+                color: !root.enabled ? AppTheme.disabled-text : root.read_only ? AppTheme.text-2 : AppTheme.text;
+                selection-background-color: AppTheme.accent;
+                selection-foreground-color: AppTheme.on-accent;
+                accessible-role: none;
+                accepted => { root.accepted(self.text); }
+                key-pressed(event) => {
+                    if root.masked && event.modifiers.control && !event.modifiers.alt {
+                        if event.text.to-lowercase() == "z" {
+                            root.move-history(event.modifiers.shift ? 1 : -1);
+                            return accept;
+                        }
+                        if event.text.to-lowercase() == "y" {
+                            root.move-history(1);
+                            return accept;
+                        }
+                    }
+                    return reject;
+                }
+                edited => {
+                    let raw = self.text;
+                    let caret = self.cursor-position-byte-offset;
+                    root.edited(raw);
+                    if root.masked && self.text != raw {
+                        let offset = InputSupport.caret-after-mask(raw, caret, self.text);
+                        self.set-selection-offsets(offset, offset);
+                    }
+                    if root.masked && self.text != root.previous-text {
+                        root.history = InputSupport.append-edit(root.history, root.history-index, root.previous-text, self.text);
+                        root.history-index = root.history.length - 1;
+                        root.previous-text = self.text;
+                    }
+                }
+                cursor-position-changed(pos) => {
+                    if root.multiline {
+                        let line = self.font-metrics.ascent - self.font-metrics.descent;
+                        let shown = pos.y + edit-scroll.content-y;
+                        if shown < 0px || shown + line > edit-scroll.visible-height {
+                            let offset = shown < 0px ? -pos.y : edit-scroll.visible-height - pos.y - line;
+                            edit-scroll.content-y = clamp(offset, min(0px, edit-scroll.visible-height - edit-scroll.content-height), 0px);
+                        }
+                    } else {
+                        let shown = pos.x + edit-scroll.content-x;
+                        let space = edit-scroll.visible-width - 2 * self.x - self.text-cursor-width;
+                        if shown < 0px || shown > space {
+                            let offset = shown < 0px ? -pos.x : space - pos.x;
+                            edit-scroll.content-x = clamp(offset, min(0px, edit-scroll.visible-width - edit-scroll.content-width), 0px);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AppInput inherits AppEdit { }
+
+export component AppTextArea inherits AppEdit {
+    multiline: true;
+    control-height: 2 * AppTheme.input-height;
+}
+
+export component AppCombo inherits InputFrame {
+    in property <[string]> model;
+    in property <bool> two-column-popup: false;
+    in-out property <int> current-index: -1;
+    out property <string> current-value: root.model[root.current-index];
+    callback selected(string);
+    property <int> highlighted;
+    property <length> list-offset;
+    property <int> focus-tick: InputSupport.focus_revision;
+    property <length> popup-padding: AppTheme.space-4;
+    property <length> popup-gap: AppTheme.space-4;
+    property <int> popup-columns: root.two-column-popup ? 2 : 1;
+    property <int> popup-rows: max(1, ceil(root.model.length / root.popup-columns));
+    property <length> popup-width: root.two-column-popup ? max(root.width, 344px) : root.width;
+    property <length> space-below: max(0px, InputSupport.window-height - root.absolute-position.y - root.height - root.popup-gap);
+    property <length> space-above: max(0px, root.absolute-position.y - root.popup-gap);
+    property <length> ideal-height: min(6, root.popup-rows) * AppTheme.input-height + 2 * root.popup-padding;
+    property <bool> opens-below: root.ideal-height <= root.space-below || root.space-below >= root.space-above;
+    property <length> popup-height: max(AppTheme.input-height, min(root.ideal-height, root.opens-below ? root.space-below : root.space-above));
+    min-width: 100px;
+    forward-focus: combo-keys;
+    accessible-role: combobox;
+    accessible-expandable: true;
+    accessible-expanded: dropdown.is-open;
+    accessible-value: root.current-value;
+    accessible-action-expand => { if root.enabled && !root.read_only { combo-keys.focus(); root.open-list(); } }
+    accessible-action-default => { if root.enabled && !root.read_only { combo-keys.focus(); root.open-list(); } }
+
+    changed focus-tick => {
+        if InputSupport.focus-label == root.label && root.enabled && !root.read_only {
+            InputSupport.focused-y = root.absolute-position.y;
+            combo-keys.focus();
+        }
+    }
+
+    function select(index: int) {
+        if root.enabled && !root.read_only && index >= 0 && index < root.model.length {
+            root.current-index = index;
+            root.selected(root.model[index]);
+        }
+    }
+
+    function select-from-popup(index: int) {
+        root.select(index);
+        dropdown.close();
+    }
+
+    function highlight(index: int) {
+        root.highlighted = clamp(index, 0, max(0, root.model.length - 1));
+        let top = Math.mod(root.highlighted, root.popup-rows) * AppTheme.input-height + root.popup-padding;
+        let bottom = top + AppTheme.input-height + root.popup-padding;
+        if top + root.list-offset < root.popup-padding {
+            root.list-offset = root.popup-padding - top;
+        } else if bottom + root.list-offset > root.popup-height {
+            root.list-offset = root.popup-height - bottom;
+        }
+    }
+
+    function open-list() {
+        if root.enabled && !root.read_only && root.model.length > 0 && !dropdown.is-open {
+            root.list-offset = 0px;
+            root.highlight(root.current-index);
+            dropdown.show();
+        }
+    }
+
+    function key(event: KeyEvent, opened: bool) -> EventResult {
+        if !root.enabled || root.read_only || root.model.length == 0 { return reject; }
+        if opened { combo-keys.note-key(event); }
+        if event.text == Key.Escape && opened {
+            dropdown.close();
+            return accept;
+        }
+        if event.text == Key.Return || event.text == Key.Space {
+            if opened {
+                root.select-from-popup(root.highlighted);
+            } else {
+                root.open-list();
+            }
+            return accept;
+        }
+        let active = opened ? root.highlighted : root.current-index;
+        let next = event.text == Key.UpArrow ? max(0, active - 1)
+            : event.text == Key.DownArrow ? min(root.model.length - 1, active + 1)
+            : opened && root.two-column-popup && event.text == Key.LeftArrow ? max(0, active - root.popup-rows)
+            : opened && root.two-column-popup && event.text == Key.RightArrow
+                ? (active + root.popup-rows < root.model.length ? active + root.popup-rows : active)
+            : event.text == Key.Home ? 0
+            : event.text == Key.End ? root.model.length - 1
+            : event.modifiers.control || event.modifiers.alt ? -1
+            : InputSupport.next-prefix(root.model, active, event.text);
+        if next < 0 { return reject; }
+        if opened { root.highlight(next); } else if next != active { root.select(next); }
+        return accept;
+    }
+
+    combo-keys := FocusArea {
+        enabled: root.enabled && !root.read_only;
+        popup-open: dropdown.is-open;
+        key-pressed(event) => { root.key(event, false) }
+        clicked => { root.open-list(); }
+    }
+
+    HorizontalLayout {
+        padding-left: AppTheme.space-12;
+        padding-right: AppTheme.space-12;
+        spacing: AppTheme.space-8;
+        Text {
+            horizontal-stretch: 1;
+            text: root.current-value;
+            font-size: AppTheme.font-14;
+            color: !root.enabled ? AppTheme.disabled-text : root.read_only ? AppTheme.text-2 : AppTheme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        IconChevronDown {
+            visible: !root.read_only;
+            size: AppTheme.space-16;
+            cross-axis-self-alignment: center;
+            tint: root.enabled ? AppTheme.text-2 : AppTheme.disabled-text;
+        }
+    }
+
+    dropdown := PopupWindow {
+        x: 0px;
+        y: root.opens-below ? root.height + root.popup-gap : -root.popup-height - root.popup-gap;
+        width: root.popup-width;
+        height: root.popup-height;
+        close-policy: close-on-click-outside;
+        forward-focus: list-keys;
+
+        list-keys := FocusScope {
+            key-pressed(event) => { root.key(event, true) }
+            Rectangle {
+                border-radius: AppTheme.radius-8;
+                background: AppTheme.surface;
+                border-width: 1px;
+                border-color: AppTheme.input-line;
+                clip: true;
+                options-scroll := AppScroll {
+                    content-y <=> root.list-offset;
+                    content-width: self.visible-width;
+                    content-height: root.popup-rows * AppTheme.input-height + 2 * root.popup-padding;
+                    Rectangle {
+                        width: options-scroll.visible-width;
+                        height: options-scroll.content-height;
+                        property <length> column-width: (self.width - 2 * root.popup-padding) / root.popup-columns;
+                        for option[index] in root.model : Rectangle {
+                            x: root.popup-padding + floor(index / root.popup-rows) * parent.column-width;
+                            y: root.popup-padding + Math.mod(index, root.popup-rows) * AppTheme.input-height;
+                            width: parent.column-width;
+                            height: AppTheme.input-height;
+                            border-radius: AppTheme.radius-4;
+                            background: root.highlighted == index || row-touch.has-hover ? AppTheme.hover : transparent;
+                            accessible-role: list-item;
+                            accessible-label: option;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: root.current-index == index;
+                            accessible-action-default => { root.select-from-popup(index); }
+                            HorizontalLayout {
+                                padding-left: AppTheme.space-8;
+                                padding-right: AppTheme.space-16;
+                                spacing: AppTheme.space-8;
+                                Text {
+                                    text: option;
+                                    horizontal-stretch: 1;
+                                    vertical-alignment: center;
+                                    color: AppTheme.text;
+                                    font-size: AppTheme.font-14;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                                IconCheck {
+                                    size: AppTheme.space-16;
+                                    tint: AppTheme.accent-text;
+                                    cross-axis-self-alignment: center;
+                                    visible: root.current-index == index;
+                                }
+                            }
+                            row-touch := TouchArea { clicked => { root.select-from-popup(index); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AppSearchCombo inherits InputFrame {
+    in property <[AgencyOptionRow]> suggestions;
+    in property <string> placeholder: "Adli kurum seçin";
+    in property <string> search-placeholder: "İl, ilçe veya adliye ara…";
+    in property <string> footer-text: "";
+    in property <length> viewport-width: 1200px;
+    in property <length> viewport-height: 0px;
+    in-out property <string> value;
+    callback query-changed(string);
+    callback selected(string);
+
+    property <string> search-text: "";
+    property <int> highlighted: 0;
+    property <length> list-offset: 0px;
+    property <int> focus-tick: InputSupport.focus_revision;
+    property <length> popup-padding: AppTheme.space-4;
+    property <length> popup-gap: AppTheme.space-4;
+    property <length> search-bar-h: 42px;
+    property <length> row-h: 46px;
+    property <length> footer-h: root.footer-text != "" ? 26px : 0px;
+    property <length> eff-vw: root.viewport-width > 0px ? root.viewport-width : 1024px;
+    property <length> eff-vh: root.viewport-height > 0px ? root.viewport-height : InputSupport.window-height;
+    property <length> popup-width: min(max(root.width, 368px), max(root.width, root.eff-vw - 16px));
+    property <length> popup-x: min(
+        0px,
+        max(
+            8px - root.absolute-position.x,
+            root.eff-vw - root.absolute-position.x - root.popup-width - 8px
+        )
+    );
+    property <int> visible-rows: clamp(root.suggestions.length, 1, 6);
+    property <length> ideal-height: root.search-bar-h + root.visible-rows * root.row-h + 2 * root.popup-padding + root.footer-h;
+    property <length> space-below: max(0px, root.eff-vh - root.absolute-position.y - root.height - root.popup-gap);
+    property <length> space-above: max(0px, root.absolute-position.y - root.popup-gap);
+    property <bool> opens-below: root.ideal-height <= root.space-below || root.space-below >= root.space-above;
+    property <length> max-avail: root.opens-below ? root.space-below : root.space-above;
+    property <length> popup-height: max(
+        root.search-bar-h + root.row-h + root.footer-h,
+        min(root.ideal-height, root.max-avail)
+    );
+    property <length> list-view-h: max(root.row-h, root.popup-height - root.search-bar-h - root.footer-h);
+
+    min-width: 100px;
+    forward-focus: combo-keys;
+    accessible-role: combobox;
+    accessible-expandable: true;
+    accessible-expanded: dropdown.is-open;
+    accessible-value: root.value;
+    accessible-placeholder-text: root.placeholder;
+    accessible-action-expand => { if root.enabled && !root.read_only { combo-keys.focus(); root.open-list(); } }
+    accessible-action-default => { if root.enabled && !root.read_only { combo-keys.focus(); root.open-list(); } }
+    accessible-action-set-value(val) => {
+        if root.enabled && !root.read_only {
+            root.value = val;
+            root.selected(val);
+        }
+    }
+
+    changed focus-tick => {
+        if InputSupport.focus-label == root.label && root.enabled && !root.read_only {
+            InputSupport.focused-y = root.absolute-position.y;
+            combo-keys.focus();
+        }
+    }
+
+    function highlight(index: int) {
+        if root.suggestions.length == 0 {
+            root.highlighted = 0;
+            root.list-offset = 0px;
+            return;
+        }
+        root.highlighted = clamp(index, 0, root.suggestions.length - 1);
+        let top = root.highlighted * root.row-h + root.popup-padding;
+        let bottom = top + root.row-h + root.popup-padding;
+        if top + root.list-offset < root.popup-padding {
+            root.list-offset = root.popup-padding - top;
+        } else if bottom + root.list-offset > root.list-view-h {
+            root.list-offset = root.list-view-h - bottom;
+        }
+    }
+
+    function select-from-popup(index: int) {
+        if root.enabled && !root.read_only && index >= 0 && index < root.suggestions.length {
+            let picked = root.suggestions[index].name;
+            root.value = picked;
+            dropdown.close();
+            combo-keys.focus();
+            root.selected(picked);
+        }
+    }
+
+    function open-list() {
+        if !root.enabled || root.read_only || dropdown.is-open { return; }
+        root.search-text = "";
+        root.highlighted = 0;
+        root.list-offset = 0px;
+        root.query-changed("");
+        dropdown.show();
+    }
+
+    combo-keys := FocusArea {
+        enabled: root.enabled && !root.read_only;
+        popup-open: dropdown.is-open;
+        clicked => { root.open-list(); }
+        key-pressed(event) => {
+            if !root.enabled || root.read_only { return reject; }
+            if event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow {
+                root.open-list();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: AppTheme.space-12;
+        padding-right: AppTheme.space-12;
+        spacing: AppTheme.space-8;
+        Text {
+            horizontal-stretch: 1;
+            text: root.value != "" ? root.value : root.placeholder;
+            font-size: AppTheme.font-14;
+            color: !root.enabled ? AppTheme.disabled-text
+                : root.value == "" ? AppTheme.text-3
+                : root.read_only ? AppTheme.text-2 : AppTheme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+        IconChevronDown {
+            visible: !root.read_only;
+            size: AppTheme.space-16;
+            cross-axis-self-alignment: center;
+            tint: root.enabled ? AppTheme.text-2 : AppTheme.disabled-text;
+        }
+    }
+
+    dropdown := PopupWindow {
+        x: root.popup-x;
+        y: root.opens-below ? root.height + root.popup-gap : -root.popup-height - root.popup-gap;
+        width: root.popup-width;
+        height: root.popup-height;
+        close-policy: close-on-click-outside;
+        forward-focus: search-input;
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: AppTheme.radius-8;
+            background: AppTheme.surface;
+            border-width: 1px;
+            border-color: AppTheme.input-line;
+            clip: true;
+
+            // Üst arama çubuğu
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: root.search-bar-h;
+                background: AppTheme.surface;
+
+                IconSearch {
+                    x: AppTheme.space-12;
+                    y: (parent.height - self.size) / 2;
+                    size: 15px;
+                    tint: AppTheme.text-3;
+                }
+
+                Text {
+                    x: AppTheme.space-12 + 15px + AppTheme.space-8;
+                    y: 0px;
+                    width: parent.width - self.x - (root.search-text != "" ? 34px : AppTheme.space-12);
+                    height: parent.height;
+                    text: root.search-text == "" && search-input.preedit-text == "" ? root.search-placeholder : "";
+                    color: AppTheme.text-3;
+                    font-size: AppTheme.font-14;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+
+                search-input := TextInput {
+                    x: AppTheme.space-12 + 15px + AppTheme.space-8;
+                    y: 0px;
+                    width: parent.width - self.x - (root.search-text != "" ? 34px : AppTheme.space-12);
+                    height: parent.height;
+                    single-line: true;
+                    vertical-alignment: center;
+                    font-size: AppTheme.font-14;
+                    color: AppTheme.text;
+                    selection-background-color: AppTheme.accent;
+                    selection-foreground-color: AppTheme.on-accent;
+                    text <=> root.search-text;
+                    accessible-role: text-input;
+                    accessible-label: "Adli kurum ara";
+                    edited => {
+                        root.highlighted = 0;
+                        root.list-offset = 0px;
+                        root.query-changed(self.text);
+                    }
+                    accepted => {
+                        if root.suggestions.length > 0 {
+                            root.select-from-popup(clamp(root.highlighted, 0, root.suggestions.length - 1));
+                        }
+                    }
+                    key-pressed(event) => {
+                        if event.text == Key.Escape {
+                            dropdown.close();
+                            combo-keys.focus();
+                            return accept;
+                        }
+                        if event.text == Key.DownArrow {
+                            root.highlight(root.highlighted + 1);
+                            return accept;
+                        }
+                        if event.text == Key.UpArrow {
+                            root.highlight(root.highlighted - 1);
+                            return accept;
+                        }
+                        if event.text == Key.Home && event.modifiers.control {
+                            root.highlight(0);
+                            return accept;
+                        }
+                        if event.text == Key.End && event.modifiers.control {
+                            root.highlight(max(0, root.suggestions.length - 1));
+                            return accept;
+                        }
+                        if event.text == Key.Tab || event.text == Key.Backtab {
+                            dropdown.close();
+                            return reject;
+                        }
+                        return reject;
+                    }
+                }
+
+                if root.search-text != "" : Rectangle {
+                    x: parent.width - 30px;
+                    y: (parent.height - 24px) / 2;
+                    width: 24px;
+                    height: 24px;
+                    border-radius: AppTheme.radius-4;
+                    background: clear-touch.has-hover ? AppTheme.hover : transparent;
+                    IconClose {
+                        x: (parent.width - self.size) / 2;
+                        y: (parent.height - self.size) / 2;
+                        size: 13px;
+                        tint: AppTheme.text-2;
+                    }
+                    clear-touch := TouchArea {
+                        clicked => {
+                            root.search-text = "";
+                            root.highlighted = 0;
+                            root.list-offset = 0px;
+                            root.query-changed("");
+                            search-input.focus();
+                        }
+                    }
+                }
+
+                Rectangle {
+                    x: 0px;
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: AppTheme.line;
+                }
+            }
+
+            // Kaydırılabilir öneri listesi
+            options-scroll := AppScroll {
+                x: 0px;
+                y: root.search-bar-h;
+                width: parent.width;
+                height: root.list-view-h;
+                content-y <=> root.list-offset;
+                content-width: self.visible-width;
+                content-height: max(self.visible-height, root.suggestions.length * root.row-h + 2 * root.popup-padding);
+
+                Rectangle {
+                    width: options-scroll.visible-width;
+                    height: options-scroll.content-height;
+
+                    for item[index] in root.suggestions : Rectangle {
+                        x: root.popup-padding;
+                        y: root.popup-padding + index * root.row-h;
+                        width: parent.width - 2 * root.popup-padding;
+                        height: root.row-h;
+                        border-radius: AppTheme.radius-4;
+                        background: root.highlighted == index || row-touch.has-hover ? AppTheme.hover : transparent;
+                        accessible-role: list-item;
+                        accessible-label: item.is_custom ? item.name + " (özel giriş)" : item.name + ", " + item.detail;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: !item.is_custom && item.name == root.value;
+                        accessible-action-default => { root.select-from-popup(index); }
+
+                        HorizontalLayout {
+                            padding-left: AppTheme.space-8;
+                            padding-right: AppTheme.space-12;
+                            spacing: AppTheme.space-8;
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 1px;
+
+                                Text {
+                                    text: item.is_custom ? "\"" + item.name + "\" olarak kullan" : item.name;
+                                    color: item.is_custom ? AppTheme.accent-text : AppTheme.text;
+                                    font-size: AppTheme.font-14;
+                                    font-weight: item.is_custom || (!item.is_custom && item.name == root.value) ? 600 : 400;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                                if item.detail != "" : Text {
+                                    text: item.detail;
+                                    color: AppTheme.text-3;
+                                    font-size: AppTheme.font-12;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+                            }
+
+                            IconCheck {
+                                size: AppTheme.space-16;
+                                tint: AppTheme.accent-text;
+                                cross-axis-self-alignment: center;
+                                visible: !item.is_custom && item.name == root.value;
+                            }
+                        }
+
+                        row-touch := TouchArea {
+                            clicked => { root.select-from-popup(index); }
+                        }
+                    }
+                }
+            }
+
+            // Alt bilgi çubuğu
+            if root.footer-text != "" : Rectangle {
+                x: 0px;
+                y: parent.height - root.footer-h;
+                width: parent.width;
+                height: root.footer-h;
+                background: AppTheme.surface-2;
+
+                Rectangle {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: 1px;
+                    background: AppTheme.line;
+                }
+
+                Text {
+                    x: AppTheme.space-12;
+                    y: 1px;
+                    width: parent.width - 2 * AppTheme.space-12;
+                    height: parent.height - 1px;
+                    text: root.footer-text;
+                    color: AppTheme.text-3;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+export component AppCheck inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in-out property <bool> checked;
+    callback toggled();
+    min-height: AppTheme.input-height;
+    preferred-height: AppTheme.input-height;
+    vertical-stretch: 0;
+    forward-focus: check-keys;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.toggle(); }
+
+    function toggle() {
+        if root.enabled {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+
+    HorizontalLayout {
+        spacing: AppTheme.space-8;
+        Rectangle {
+            width: AppTheme.space-16;
+            height: AppTheme.space-16;
+            cross-axis-self-alignment: center;
+            border-radius: AppTheme.radius-4;
+            border-width: 1px;
+            border-color: root.checked && root.enabled ? AppTheme.accent : AppTheme.input-line;
+            background: !root.enabled ? AppTheme.disabled-bg : root.checked ? AppTheme.accent : AppTheme.surface;
+            IconCheck {
+                visible: root.checked;
+                x: (parent.width - self.size) / 2;
+                y: (parent.height - self.size) / 2;
+                size: AppTheme.space-12;
+                tint: root.enabled ? AppTheme.on-accent : AppTheme.disabled-text;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: AppTheme.font-14;
+            color: root.enabled ? AppTheme.text : AppTheme.disabled-text;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+    check-keys := FocusArea {
+        enabled: root.enabled;
+        clicked => { root.toggle(); }
+    }
+}

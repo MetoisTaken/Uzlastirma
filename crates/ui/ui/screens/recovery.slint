@@ -1,0 +1,72 @@
+import { AppScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { ActionButton, Card, IconTile, HLine, LabelText, Panel } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+export component RecoveryScreen inherits AppScroll {
+    in property <length> page-pad;
+
+    vertical-stretch: 1;
+    VerticalLayout {
+        height: self.preferred-height;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-24;
+        padding-bottom: AppTheme.space-24;
+        spacing: AppTheme.space-16;
+
+        VerticalLayout {
+            spacing: AppTheme.space-4;
+            Text { text: "Kayıtlar okunamadı"; color: AppTheme.text; font-size: AppTheme.font-24; font-weight: 700; wrap: word-wrap; }
+            Text { text: "Kayıtlarınız silinmedi. Program onları açamadığı için yeni kayıt da yapmıyor."; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+        }
+
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-16;
+
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile { icon: "alert"; bg: AppTheme.warning-bg; tint: AppTheme.warning-text; }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: AppTheme.space-4;
+                        Text { text: "Kayıt dosyasına erişilemedi"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; wrap: word-wrap; }
+                        Text { text: "Önce yeniden deneyin; sorun sürerse yedekten geri yükleyebilirsiniz."; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    }
+                }
+
+                HLine { }
+
+                VerticalLayout {
+                    spacing: AppTheme.space-8;
+                    Text { text: "Dosya başka bir programda açıksa ya da disk yavaş bağlandıysa yeniden denemek yeterli olur."; color: AppTheme.text; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    Text { text: "Sorun sürerse son yedeği geri yükleyebilirsiniz. Şimdiki dosyalar önce güvenlik yedeğine alınır."; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                }
+
+                Panel {
+                    VerticalLayout {
+                        padding: AppTheme.space-12;
+                        spacing: AppTheme.space-4;
+                        LabelText { text: "Hatanın ayrıntısı"; }
+                        Text { text: ViewState.data_error_detail; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    }
+                }
+
+                FlexboxLayout {
+                    spacing: AppTheme.space-8;
+                    flex-wrap: wrap;
+                    ActionButton { label: "Yeniden dene"; icon: "restore"; primary: true; clicked => { ViewState.retry_data(); } }
+                    ActionButton { label: "Yedekten geri yükle"; icon: "archive"; clicked => { ViewState.open_backups(); } }
+                    ActionButton { label: "Kayıt klasörünü aç"; icon: "folder"; subtle: true; clicked => { ViewState.open_data_folder(); } }
+                }
+            }
+        }
+    }
+}

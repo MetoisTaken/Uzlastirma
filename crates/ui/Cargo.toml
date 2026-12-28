@@ -1,0 +1,31 @@
+[package]
+name = "uzlastirma-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "Uzlastirma"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+uuid.workspace = true
+serde_json.workspace = true
+slint = { workspace = true, features = ["unstable-winit-030"] }
+uzlastirma-domain = { path = "../domain" }
+uzlastirma-persistence = { path = "../persistence" }
+uzlastirma-documents = { path = "../documents" }
+uzlastirma-app-core = { path = "../app-core" }
+uzlastirma-uyap = { path = "../uyap" }
+rfd = { version = "0.15", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+
+[target.'cfg(windows)'.dependencies]
+wry = { version = "0.58", default-features = false }
+cookie = "0.18"
+raw-window-handle = "0.6"
+
+[build-dependencies]
+slint-build.workspace = true
+winresource = "0.1"

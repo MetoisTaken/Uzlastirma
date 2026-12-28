@@ -1,0 +1,375 @@
+import { AppScroll } from "scroll.slint";
+import { AppTheme } from "theme.slint";
+import { AppIcon } from "icons.slint";
+import { ActionButton, IconTile } from "controls.slint";
+import { TooltipState } from "tooltip.slint";
+import { ViewState } from "view_state.slint";
+
+// Alttaki şeritte ortalanan kutu: bildirim ve belge ilerlemesi.
+component StatusCard inherits Rectangle {
+    in property <brush> tint;
+    in property <length> available;
+    property <length> widest: 560px;
+    width: min(root.available, root.widest);
+    background: AppTheme.surface;
+    border-radius: AppTheme.radius-8;
+    border-width: 1px;
+    border-color: AppTheme.line-strong;
+    property <bool> shown: !AppTheme.motion;
+    opacity: root.shown ? 1 : 0;
+    init => { root.shown = true; }
+    animate opacity { duration: 160ms; easing: ease-out; enabled: AppTheme.motion; }
+
+    @children
+    Rectangle {
+        x: 0px;
+        y: AppTheme.space-8;
+        width: 3px;
+        height: parent.height - 2 * AppTheme.space-8;
+        border-radius: AppTheme.radius-4;
+        background: root.tint;
+    }
+}
+
+component Notification inherits StatusCard {
+    callback dismissed-by-user();
+    property <bool> error: ViewState.message_kind == "error";
+    property <bool> warning: ViewState.message_kind == "warning";
+    property <length> tallest: 5 * AppTheme.space-24;
+    tint: root.error ? AppTheme.danger : root.warning ? AppTheme.warning-text : AppTheme.success-text;
+    accessible-role: text;
+    accessible-label: ViewState.message;
+    accessible-description: root.error ? "Hata" : root.warning ? "Uyarı" : "Tamamlandı";
+    accessible-live-region: root.error ? assertive : polite;
+
+    property <int> revision: ViewState.message_revision;
+    changed revision => { dismiss-timer.restart(); }
+    dismiss-timer := Timer {
+        interval: root.warning ? 15s : 7s;
+        running: !root.error && !hover.has-hover && !close.is-focused;
+        triggered => { TooltipState.clear(); ViewState.dismiss_message(); }
+    }
+    hover := TouchArea {
+        HorizontalLayout {
+            padding: AppTheme.space-4;
+            padding-left: AppTheme.space-16;
+            spacing: AppTheme.space-12;
+            cross-axis-alignment: start;
+            VerticalLayout {
+                padding-top: AppTheme.space-8;
+                AppIcon {
+                    name: root.error ? "close-circle" : root.warning ? "alert" : "check-circle";
+                    size: 18px;
+                    tint: root.tint;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                padding-top: AppTheme.space-8;
+                padding-bottom: AppTheme.space-8;
+                message-scroll := AppScroll {
+                    height: min(message-text.preferred-height, root.tallest);
+                    content-width: self.visible-width;
+                    content-height: message-text.preferred-height;
+                    message-text := Text {
+                        x: 0px;
+                        y: 0px;
+                        width: message-scroll.visible-width;
+                        text: ViewState.message;
+                        color: AppTheme.text;
+                        font-size: AppTheme.font-14;
+                        wrap: word-wrap;
+                        accessible-role: none;
+                    }
+                }
+            }
+            close := ActionButton {
+                icon: "close";
+                a11y: "Bildirimi kapat";
+                show-tip: false;
+                subtle: true;
+                compact: true;
+                clicked => { TooltipState.clear(); root.dismissed-by-user(); ViewState.dismiss_message(); }
+            }
+        }
+    }
+}
+
+component GenerationBar inherits StatusCard {
+    callback cancelled-by-user();
+    tint: AppTheme.accent;
+    accessible-role: progress-indicator;
+    accessible-label: ViewState.generation_text;
+    accessible-live-region: polite;
+    HorizontalLayout {
+        padding: AppTheme.space-4;
+        padding-left: AppTheme.space-16;
+        spacing: AppTheme.space-12;
+        cross-axis-alignment: center;
+        AppIcon { name: "file"; size: 18px; tint: AppTheme.accent-text; }
+        Text {
+            horizontal-stretch: 1;
+            text: ViewState.generation_text;
+            color: AppTheme.text;
+            font-size: AppTheme.font-14;
+            overflow: elide;
+            accessible-role: none;
+        }
+        ActionButton {
+            label: "İptal";
+            a11y: "Belge hazırlamayı iptal et";
+            compact: true;
+            enabled: !ViewState.generation_cancelling;
+            clicked => { root.cancelled-by-user(); ViewState.cancel_generation(); }
+        }
+    }
+}
+
+component UyapStatusBar inherits StatusCard {
+    tint: AppTheme.accent;
+    accessible-role: progress-indicator;
+    accessible-label: ViewState.uyap_status_text;
+    accessible-live-region: polite;
+    HorizontalLayout {
+        padding: AppTheme.space-8;
+        padding-left: AppTheme.space-16;
+        padding-right: AppTheme.space-16;
+        spacing: AppTheme.space-12;
+        cross-axis-alignment: center;
+        AppIcon { name: "restore"; size: 16px; tint: AppTheme.accent-text; }
+        Text {
+            horizontal-stretch: 1;
+            text: ViewState.uyap_status_text;
+            color: AppTheme.text;
+            font-size: AppTheme.font-14;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+    }
+}
+
+component UpdateBar inherits StatusCard {
+    callback used();
+    tint: AppTheme.accent;
+    accessible-role: text;
+    accessible-label: ViewState.update_bar_text;
+    accessible-live-region: polite;
+    HorizontalLayout {
+        padding: AppTheme.space-4;
+        padding-left: AppTheme.space-16;
+        spacing: AppTheme.space-12;
+        cross-axis-alignment: center;
+        AppIcon { name: ViewState.update_bar_ready ? "check-circle" : "restore"; size: 18px; tint: AppTheme.accent-text; }
+        Text {
+            horizontal-stretch: 1;
+            text: ViewState.update_bar_text;
+            color: AppTheme.text;
+            font-size: AppTheme.font-14;
+            overflow: elide;
+            accessible-role: none;
+        }
+        if !ViewState.update_bar_ready : Text {
+            text: ViewState.update_progress_text;
+            color: AppTheme.text-2;
+            font-size: AppTheme.font-12;
+            accessible-role: none;
+        }
+        if ViewState.update_bar_ready : ActionButton {
+            label: "Şimdi yeniden başlat";
+            compact: true;
+            clicked => { root.used(); ViewState.restart_for_update(); }
+        }
+        ActionButton {
+            icon: "close";
+            a11y: "Güncelleme bildirimini kapat";
+            show-tip: false;
+            subtle: true;
+            compact: true;
+            clicked => { root.used(); ViewState.update_bar_text = ""; }
+        }
+    }
+}
+
+// İçerik sütununun altında kendi yerini açar; bu yüzden hiçbir alanın veya düğmenin üstünü kapatmaz.
+export component StatusArea inherits VerticalLayout {
+    in property <length> available;
+    callback focus-lost();
+    property <bool> has-msg: ViewState.has_message;
+    changed has-msg => {
+        if (!root.has-msg) {
+            TooltipState.clear-if("Bildirimi kapat");
+        }
+    }
+    vertical-stretch: 0;
+    if ViewState.generation_active || ViewState.has_message || ViewState.uyap_status_text != "" || ViewState.update_bar_text != "" : VerticalLayout {
+        padding: AppTheme.space-12;
+        spacing: AppTheme.space-8;
+        if ViewState.update_bar_text != "" : HorizontalLayout {
+            alignment: center;
+            UpdateBar { available: root.available; used => { root.focus-lost(); } }
+        }
+        if ViewState.uyap_status_text != "" : HorizontalLayout {
+            alignment: center;
+            UyapStatusBar { available: root.available; }
+        }
+        if ViewState.generation_active : HorizontalLayout {
+            alignment: center;
+            GenerationBar { available: root.available; cancelled-by-user => { root.focus-lost(); } }
+        }
+        if ViewState.has_message : HorizontalLayout {
+            alignment: center;
+            Notification { available: root.available; dismissed-by-user => { root.focus-lost(); } }
+        }
+    }
+}
+
+component DialogButton inherits ActionButton {
+    in property <int> index;
+    in property <int> active;
+    in property <int> focus-request;
+    in property <bool> by-tab;
+    callback focused();
+    function take-focus() {
+        if root.index == root.active {
+            if root.by-tab { root.focus-by-key(); } else { root.focus-quietly(); }
+        }
+    }
+    init => { root.take-focus(); }
+    changed focus-request => { root.take-focus(); }
+    changed is-focused => { if root.is-focused { root.focused(); } }
+}
+
+component DialogCard inherits Rectangle {
+    in property <length> tallest;
+    property <bool> has-primary: ViewState.dialog_primary_text != "";
+    property <bool> has-secondary: ViewState.dialog_secondary_text != "";
+    // 0 vazgeç, 1 ikinci seçenek, 2 ana düğme
+    property <int> active: ViewState.dialog_focus_primary && root.has-primary ? 2 : 0;
+    property <int> focus-request;
+    property <bool> by-tab;
+    property <int> revision: ViewState.dialog_revision;
+    property <length> frame: 2 * AppTheme.space-24 + AppTheme.space-24 + AppTheme.icon-40;
+
+    changed revision => {
+        root.by-tab = false;
+        root.active = ViewState.dialog_focus_primary && root.has-primary ? 2 : 0;
+        root.focus-request += 1;
+    }
+
+    pure function has(index: int) -> bool {
+        return index == 0 || (index == 1 && root.has-secondary) || (index == 2 && root.has-primary);
+    }
+    function move-focus(step: int) {
+        let next = mod(root.active + step, 3);
+        let after = mod(next + step, 3);
+        root.active = root.has(next) ? next : root.has(after) ? after : root.active;
+        root.by-tab = true;
+        root.focus-request += 1;
+    }
+
+    height: min(root.tallest, root.frame + body.preferred-height);
+    background: AppTheme.surface;
+    border-radius: AppTheme.radius-12;
+    border-width: 1px;
+    border-color: AppTheme.line-strong;
+    drop-shadow-blur: 28px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-color: AppTheme.shadow;
+    accessible-role: groupbox;
+    accessible-label: ViewState.dialog_title;
+    accessible-description: ViewState.dialog_message;
+
+    TouchArea { }
+    FocusScope {
+        capture-key-pressed(event) => {
+            if event.text == Key.Tab || event.text == Key.Backtab {
+                root.move-focus(event.text == Key.Backtab || event.modifiers.shift ? -1 : 1);
+                return accept;
+            }
+            if event.text == Key.Escape {
+                ViewState.dialog_cancel();
+                return accept;
+            }
+            return reject;
+        }
+        VerticalLayout {
+            padding: AppTheme.space-24;
+            spacing: AppTheme.space-24;
+            HorizontalLayout {
+                spacing: AppTheme.space-16;
+                height: root.height - root.frame;
+                IconTile {
+                    cross-axis-self-alignment: start;
+                    property <bool> danger: ViewState.dialog_kind == "danger" || ViewState.dialog_kind == "error";
+                    property <bool> warning: ViewState.dialog_kind == "warning";
+                    icon: ViewState.dialog_kind == "danger" ? "trash" : self.danger || self.warning ? "alert"
+                        : ViewState.dialog_kind == "doc" ? "file-check" : "info";
+                    bg: self.danger ? AppTheme.danger-bg : self.warning ? AppTheme.warning-bg : AppTheme.accent-soft;
+                    tint: self.danger ? AppTheme.danger-text : self.warning ? AppTheme.warning-text : AppTheme.accent-text;
+                }
+                message-scroll := AppScroll {
+                    content-width: self.visible-width;
+                    content-height: body.preferred-height;
+                    body := VerticalLayout {
+                        width: root.width - 2 * AppTheme.space-24 - AppTheme.icon-40 - AppTheme.space-16;
+                        height: self.preferred-height;
+                        spacing: AppTheme.space-8;
+                        Text { text: ViewState.dialog_title; color: AppTheme.text; font-size: AppTheme.font-18; font-weight: 600; wrap: word-wrap; }
+                        Text { text: ViewState.dialog_message; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: AppTheme.space-8;
+                alignment: end;
+                DialogButton {
+                    index: 0;
+                    active: root.active;
+                    by-tab: root.by-tab;
+                    focus-request: root.focus-request;
+                    label: ViewState.dialog_cancel_text;
+                    focused => { root.active = 0; }
+                    clicked => { ViewState.dialog_cancel(); }
+                }
+                if root.has-secondary : DialogButton {
+                    index: 1;
+                    active: root.active;
+                    by-tab: root.by-tab;
+                    focus-request: root.focus-request;
+                    label: ViewState.dialog_secondary_text;
+                    danger: ViewState.dialog_kind == "danger";
+                    focused => { root.active = 1; }
+                    clicked => { ViewState.dialog_secondary(); }
+                }
+                if root.has-primary : DialogButton {
+                    index: 2;
+                    active: root.active;
+                    by-tab: root.by-tab;
+                    focus-request: root.focus-request;
+                    label: ViewState.dialog_primary_text;
+                    primary: true;
+                    danger: ViewState.dialog_primary_danger;
+                    focused => { root.active = 2; }
+                    clicked => { ViewState.dialog_primary(); }
+                }
+            }
+        }
+    }
+}
+
+export component DialogOverlay inherits Rectangle {
+    if ViewState.dialog_visible : Rectangle {
+        background: AppTheme.overlay;
+        property <bool> shown: !AppTheme.motion;
+        opacity: self.shown ? 1 : 0;
+        init => { self.shown = true; }
+        animate opacity { duration: 140ms; easing: ease-out; enabled: AppTheme.motion; }
+        TouchArea { clicked => { ViewState.dialog_cancel(); } }
+        DialogCard {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(parent.width - 2 * AppTheme.space-24, 520px);
+            tallest: parent.height - 2 * AppTheme.space-24;
+        }
+    }
+}

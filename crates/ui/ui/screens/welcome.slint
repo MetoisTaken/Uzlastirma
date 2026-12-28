@@ -1,0 +1,208 @@
+import { AppScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { AppIcon } from "../icons.slint";
+import { ActionButton, Card, Chip, IconTile } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+export component WelcomeScreen inherits AppScroll {
+    in property <length> page-pad;
+    property <length> inner-width: min(root.visible-width, 820px);
+    property <bool> narrow: root.inner-width - 2 * root.page-pad < 620px;
+
+    vertical-stretch: 1;
+
+    VerticalLayout {
+        width: root.inner-width;
+        x: (root.visible-width - self.width) / 2;
+        y: max(0px, (root.visible-height - self.preferred-height) / 2);
+        height: self.preferred-height;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-24;
+        padding-bottom: AppTheme.space-24;
+        spacing: AppTheme.space-24;
+
+        // Üst marka ve karşılama başlığı
+        VerticalLayout {
+            spacing: AppTheme.space-12;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 56px;
+                    height: 56px;
+                    border-radius: AppTheme.radius-12;
+                    background: @linear-gradient(135deg, AppTheme.brand-a 0%, AppTheme.brand-b 100%);
+                    drop-shadow-blur: 16px;
+                    drop-shadow-offset-y: 4px;
+                    drop-shadow-color: AppTheme.shadow;
+                    Text {
+                        text: "U";
+                        width: 100%;
+                        height: 100%;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        color: AppTheme.on-accent;
+                        font-size: AppTheme.font-24;
+                        font-weight: 700;
+                        accessible-role: none;
+                    }
+                }
+            }
+            Text {
+                text: "Uzlaştırma Programına Hoş Geldiniz";
+                color: AppTheme.text;
+                font-size: AppTheme.font-24;
+                font-weight: 700;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Kurulum yöntemini seçin. Profil ve UYAP bağlantınızı daha sonra istediğiniz zaman değiştirebilirsiniz.";
+                color: AppTheme.text-2;
+                font-size: AppTheme.font-14;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        // İki kurulum yolu: e-Devlet (Önerilen) ve Elle Kurulum
+        FlexboxLayout {
+            spacing: AppTheme.space-16;
+            flex-wrap: wrap;
+            alignment: stretch;
+
+            Card {
+                horizontal-stretch: 1;
+                min-width: 280px;
+                preferred-width: root.narrow ? 560px : 340px;
+                border-color: AppTheme.accent-line;
+                background: AppTheme.surface;
+
+                VerticalLayout {
+                    padding: AppTheme.space-24;
+                    spacing: AppTheme.space-16;
+
+                    HorizontalLayout {
+                        spacing: AppTheme.space-12;
+                        cross-axis-alignment: center;
+                        IconTile {
+                            icon: "shield";
+                            bg: AppTheme.accent-soft;
+                            tint: AppTheme.accent-text;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            HorizontalLayout {
+                                spacing: AppTheme.space-8;
+                                cross-axis-alignment: center;
+                                Text {
+                                    text: "e-Devlet ile Otomatik Kurulum";
+                                    color: AppTheme.text;
+                                    font-size: AppTheme.font-16;
+                                    font-weight: 700;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                            HorizontalLayout {
+                                alignment: start;
+                                Chip {
+                                    text: "Önerilen";
+                                    bg: AppTheme.accent-soft;
+                                    fg: AppTheme.accent-text;
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "e-Devlet ile giriş yaptığınızda profil bilgileriniz, aktif ve geçmiş dosyalarınız, taraflar ve reddiyat kayıtları otomatik olarak aktarılır.";
+                        color: AppTheme.text-2;
+                        font-size: AppTheme.font-14;
+                        wrap: word-wrap;
+                        vertical-stretch: 1;
+                    }
+
+                    ActionButton {
+                        label: ViewState.uyap_syncing ? "Bilgileriniz alınıyor…" : "e-Devlet ile başla";
+                        icon: "shield";
+                        primary: true;
+                        horizontal-stretch: 1;
+                        enabled: !ViewState.uyap_syncing && !ViewState.is_data_error;
+                        clicked => { ViewState.sync_uyap(); }
+                    }
+                }
+            }
+
+            Card {
+                horizontal-stretch: 1;
+                min-width: 280px;
+                preferred-width: root.narrow ? 560px : 340px;
+
+                VerticalLayout {
+                    padding: AppTheme.space-24;
+                    spacing: AppTheme.space-16;
+
+                    HorizontalLayout {
+                        spacing: AppTheme.space-12;
+                        cross-axis-alignment: center;
+                        IconTile {
+                            icon: "edit";
+                            bg: AppTheme.surface-2;
+                            tint: AppTheme.text-2;
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text {
+                                text: "Elle Kurulum";
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-16;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: "İnternetsiz kullanım için uygun";
+                                color: AppTheme.text-3;
+                                font-size: AppTheme.font-12;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Uzlaştırmacı kimlik ve iletişim bilgilerinizi kendiniz girin. Dilediğiniz zaman sol menüden UYAP'a bağlanabilirsiniz.";
+                        color: AppTheme.text-2;
+                        font-size: AppTheme.font-14;
+                        wrap: word-wrap;
+                        vertical-stretch: 1;
+                    }
+
+                    ActionButton {
+                        label: "Elle devam et";
+                        icon: "edit";
+                        horizontal-stretch: 1;
+                        enabled: !ViewState.uyap_syncing;
+                        clicked => { ViewState.start_manual_setup(); }
+                    }
+                }
+            }
+        }
+
+        // Kısa gizlilik ve güvenlik notu (teknik jargon yok)
+        HorizontalLayout {
+            alignment: center;
+            spacing: AppTheme.space-8;
+            cross-axis-alignment: center;
+            AppIcon { name: "lock"; size: 15px; tint: AppTheme.text-3; }
+            Text {
+                text: "Verileriniz yalnızca bu bilgisayarda saklanır. Uygulama kapandığında UYAP oturumunuz otomatik kapatılır.";
+                color: AppTheme.text-3;
+                font-size: AppTheme.font-12;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}

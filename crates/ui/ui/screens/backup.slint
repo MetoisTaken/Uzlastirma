@@ -1,0 +1,245 @@
+import { AppScroll } from "../scroll.slint";
+import { AppTheme } from "../theme.slint";
+import { AppIcon } from "../icons.slint";
+import { ActionButton, Card, Chip, Muted, TextField, IconTile, Panel } from "../controls.slint";
+import { ViewState } from "../view_state.slint";
+
+export component BackupScreen inherits AppScroll {
+    in property <length> page-pad;
+
+    vertical-stretch: 1;
+    VerticalLayout {
+        height: self.preferred-height;
+        width: min(root.visible-width, AppTheme.content-max);
+        x: (root.visible-width - self.width) / 2;
+        y: 0px;
+        padding-left: root.page-pad;
+        padding-right: root.page-pad;
+        padding-top: AppTheme.space-24;
+        padding-bottom: AppTheme.space-24;
+        spacing: AppTheme.space-16;
+
+        VerticalLayout {
+            spacing: AppTheme.space-4;
+            Text { text: "Yedekleme"; color: AppTheme.text; font-size: AppTheme.font-24; font-weight: 700; overflow: elide; }
+            Text { text: "Verilerinizi güvenle saklayın; gerektiğinde tek adımda geri yükleyin."; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+        }
+
+        // Kart 1: Otomatik yedekleme ve elle yedek oluşturma
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-12;
+
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile {
+                        icon: "shield";
+                        bg: ViewState.auto_backup_enabled ? AppTheme.accent-soft : AppTheme.surface-2;
+                        tint: ViewState.auto_backup_enabled ? AppTheme.accent-text : AppTheme.text-3;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: AppTheme.space-4;
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: AppTheme.space-8;
+                            cross-axis-alignment: center;
+                            Text {
+                                text: "Otomatik yedekleme";
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-16;
+                                font-weight: 600;
+                                wrap: word-wrap;
+                            }
+                            Chip {
+                                text: ViewState.auto_backup_enabled ? "Açık" : "Kapalı";
+                                bg: ViewState.auto_backup_enabled ? AppTheme.accent-soft : AppTheme.surface-2;
+                                fg: ViewState.auto_backup_enabled ? AppTheme.accent-text : AppTheme.text-3;
+                            }
+                        }
+                        Text { text: ViewState.last_auto_backup_text; color: AppTheme.text-2; font-size: AppTheme.font-14; wrap: word-wrap; }
+                    }
+                    if !ViewState.is_data_error : ActionButton {
+                        label: ViewState.auto_backup_enabled ? "Kapat" : "Aç";
+                        compact: true;
+                        primary: !ViewState.auto_backup_enabled;
+                        subtle: ViewState.auto_backup_enabled;
+                        clicked => { ViewState.toggle_auto_backup(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: AppTheme.space-8;
+                    cross-axis-alignment: center;
+                    AppIcon { name: "folder"; size: AppTheme.font-16; tint: AppTheme.text-3; }
+                    Text {
+                        text: ViewState.backup_folder_path;
+                        accessible-role: text;
+                        accessible-description: ViewState.backup_folder_path;
+                        color: AppTheme.text-2;
+                        font-size: AppTheme.font-12;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                }
+
+                Panel {
+                    HorizontalLayout {
+                        padding: AppTheme.space-12;
+                        spacing: AppTheme.space-12;
+                        cross-axis-alignment: start;
+                        AppIcon { name: "clock"; size: AppTheme.font-16; tint: AppTheme.accent-text; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: AppTheme.space-4;
+                            if ViewState.backup_has_next_check : Text {
+                                text: ViewState.next_auto_backup_text;
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-14;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: ViewState.backup_retention_text;
+                                color: AppTheme.text-2;
+                                font-size: AppTheme.font-14;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                FlexboxLayout {
+                    spacing: AppTheme.space-8;
+                    flex-wrap: wrap;
+                    ActionButton {
+                        label: "Yedek oluştur";
+                        icon: "archive";
+                        primary: true;
+                        enabled: !ViewState.is_data_error;
+                        clicked => { ViewState.manual_backup(); }
+                    }
+                    ActionButton { label: "Yedek klasörünü aç"; icon: "folder"; clicked => { ViewState.open_backup_folder(); } }
+                }
+            }
+        }
+
+        // Kart 2: Kayıtlı yedekler
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-12;
+                Text { text: "Kayıtlı yedekler"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+
+                if ViewState.backup_rows.length == 0 : Panel {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: AppTheme.space-24;
+                        spacing: AppTheme.space-8;
+                        alignment: center;
+                        HorizontalLayout {
+                            alignment: center;
+                            IconTile { icon: "archive"; bg: AppTheme.surface-3; tint: AppTheme.text-3; }
+                        }
+                        Muted { text: "Henüz kayıtlı yedek yok. Yedek oluşturduğunuzda burada listelenir."; horizontal-alignment: center; }
+                    }
+                }
+
+                for item in ViewState.backup_rows : Rectangle {
+                    horizontal-stretch: 1;
+                    min-height: AppTheme.icon-40 + AppTheme.space-24;
+                    border-radius: AppTheme.radius-8;
+                    border-width: 1px;
+                    border-color: AppTheme.line;
+                    background: AppTheme.surface-2;
+                    accessible-role: list-item;
+                    accessible-label: item.title;
+                    accessible-description: item.file_name;
+
+                    HorizontalLayout {
+                        padding-left: AppTheme.space-12;
+                        padding-right: AppTheme.space-12;
+                        padding-top: AppTheme.space-8;
+                        padding-bottom: AppTheme.space-8;
+                        spacing: AppTheme.space-12;
+                        cross-axis-alignment: center;
+
+                        IconTile {
+                            icon: "archive";
+                            box: AppTheme.icon-34;
+                            bg: AppTheme.surface-3;
+                            tint: AppTheme.text-2;
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: AppTheme.space-4;
+                            Text {
+                                text: item.title;
+                                color: AppTheme.text;
+                                font-size: AppTheme.font-14;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: item.file_name;
+                                color: AppTheme.text-3;
+                                font-size: AppTheme.font-12;
+                                overflow: elide;
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: AppTheme.space-4;
+                            ActionButton {
+                                label: "Geri yükle";
+                                icon: "restore";
+                                compact: true;
+                                enabled: !item.is_unreadable;
+                                a11y: item.title + " — Geri yükle";
+                                clicked => { ViewState.start_restore_row(item.path); }
+                            }
+                            ActionButton {
+                                label: "Sil";
+                                icon: "trash";
+                                compact: true;
+                                subtle: true;
+                                danger: true;
+                                a11y: item.title + " — Sil";
+                                clicked => { ViewState.request_delete_backup(item.path); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Kart 3: Bilgisayardan ZIP seçme (ikinci planda, sakin)
+        Card {
+            horizontal-stretch: 1;
+            VerticalLayout {
+                padding: AppTheme.space-24;
+                spacing: AppTheme.space-12;
+                Text { text: "Bilgisayardan yedek dosyası seç"; color: AppTheme.text; font-size: AppTheme.font-16; font-weight: 600; }
+                Muted { text: "Listede görünmeyen bir yedek ZIP dosyasını bilgisayarınızdan seçebilirsiniz. Geri yükleme öncesinde mevcut kayıtlarınız için güvenlik yedeği alınır."; }
+                TextField {
+                    label: "Geri yüklenecek ZIP dosyası";
+                    reserve-message: false;
+                    pref-w: 320px;
+                    value <=> ViewState.backup_archive_path;
+                    placeholder: "ZIP dosyasının tam yolu";
+                    edited(text) => { ViewState.backup_path_edited(text); }
+                }
+                FlexboxLayout {
+                    spacing: AppTheme.space-8;
+                    flex-wrap: wrap;
+                    ActionButton { label: "ZIP dosyası seç"; icon: "folder"; clicked => { ViewState.choose_backup(); } }
+                    ActionButton { label: "Yedeği geri yükle"; icon: "restore"; clicked => { ViewState.restore_backup(); } }
+                }
+            }
+        }
+    }
+}
