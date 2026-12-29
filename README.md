@@ -24,10 +24,7 @@
   &nbsp;·&nbsp; <a href="KULLANIM.txt">Kullanım kılavuzu</a>
 </p>
 
-<a href="docs/images/anasayfa-light.png"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/anasayfa-dark.png">
-  <img alt="Açık dosyaları, tarafları ve kalan süreleri gösteren anasayfa" src="docs/images/anasayfa-light.png">
-</picture></a>
+<p><a href="docs/images/anasayfa-light.png#gh-light-mode-only"><img alt="Açık dosyaları, tarafları ve kalan süreleri gösteren anasayfa" src="docs/images/anasayfa-light.png"></a><a href="docs/images/anasayfa-dark.png#gh-dark-mode-only"><img alt="Açık dosyaları, tarafları ve kalan süreleri gösteren anasayfa" src="docs/images/anasayfa-dark.png"></a></p>
 
 ## Özellikler
 
@@ -56,37 +53,22 @@ Büyütmek için görüntüye tıklayın.
 
 <table>
   <tr>
-    <td colspan="2"><a href="docs/images/reddiyat-light.png"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/reddiyat-dark.png">
-  <img alt="Reddiyat ödemelerini, vergi kesintilerini ve yıllık kazancı gösteren analiz ekranı" src="docs/images/reddiyat-light.png">
-</picture></a></td>
+    <td colspan="2"><a href="docs/images/reddiyat-light.png#gh-light-mode-only"><img alt="Reddiyat ödemelerini, vergi kesintilerini ve yıllık kazancı gösteren analiz ekranı" src="docs/images/reddiyat-light.png"></a><a href="docs/images/reddiyat-dark.png#gh-dark-mode-only"><img alt="Reddiyat ödemelerini, vergi kesintilerini ve yıllık kazancı gösteren analiz ekranı" src="docs/images/reddiyat-dark.png"></a></td>
   </tr>
   <tr>
     <td colspan="2" align="center">Analiz ve reddiyat</td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/taraflar-light.png"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/taraflar-dark.png">
-  <img alt="Taraflar ekranı" src="docs/images/taraflar-light.png">
-</picture></a></td>
-    <td width="50%"><a href="docs/images/teklif-light.png"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/teklif-dark.png">
-  <img alt="Teklif formu ekranı" src="docs/images/teklif-light.png">
-</picture></a></td>
+    <td width="50%"><a href="docs/images/taraflar-light.png#gh-light-mode-only"><img alt="Taraflar ekranı" src="docs/images/taraflar-light.png"></a><a href="docs/images/taraflar-dark.png#gh-dark-mode-only"><img alt="Taraflar ekranı" src="docs/images/taraflar-dark.png"></a></td>
+    <td width="50%"><a href="docs/images/teklif-light.png#gh-light-mode-only"><img alt="Teklif formu ekranı" src="docs/images/teklif-light.png"></a><a href="docs/images/teklif-dark.png#gh-dark-mode-only"><img alt="Teklif formu ekranı" src="docs/images/teklif-dark.png"></a></td>
   </tr>
   <tr>
     <td align="center">Taraflar</td>
     <td align="center">Teklif formu</td>
   </tr>
   <tr>
-    <td width="50%"><a href="docs/images/ek-belgeler-light.png"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ek-belgeler-dark.png">
-  <img alt="Ek belgeler ekranı" src="docs/images/ek-belgeler-light.png">
-</picture></a></td>
-    <td width="50%"><a href="docs/images/rapor-light.png"><picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/rapor-dark.png">
-  <img alt="Uzlaştırma raporu ekranı" src="docs/images/rapor-light.png">
-</picture></a></td>
+    <td width="50%"><a href="docs/images/ek-belgeler-light.png#gh-light-mode-only"><img alt="Ek belgeler ekranı" src="docs/images/ek-belgeler-light.png"></a><a href="docs/images/ek-belgeler-dark.png#gh-dark-mode-only"><img alt="Ek belgeler ekranı" src="docs/images/ek-belgeler-dark.png"></a></td>
+    <td width="50%"><a href="docs/images/rapor-light.png#gh-light-mode-only"><img alt="Uzlaştırma raporu ekranı" src="docs/images/rapor-light.png"></a><a href="docs/images/rapor-dark.png#gh-dark-mode-only"><img alt="Uzlaştırma raporu ekranı" src="docs/images/rapor-dark.png"></a></td>
   </tr>
   <tr>
     <td align="center">Ek belgeler</td>
