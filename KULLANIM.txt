@@ -5,8 +5,9 @@ Tek dosya yeterlidir: Uzlastirma.exe
 İlk çalıştırmada exe'nin yanında (veya --data-dir ile verilen klasörde)
   Veriler\      : SQLite veritabanı + ZIP yedekleri + pencere/tema/sıralama tercihleri
   Dosyalar\     : üretilen Word/PDF belgeleri (dosya bazlı klasörler)
-  Templates\    : Word şablonları (exe içinden otomatik çıkarılır)
-klasörleri oluşturulur.
+  Templates\    : Word şablonları (exe içinden otomatik çıkarılır, gizli klasördür)
+klasörleri oluşturulur. Adı nokta ile başlayan dosyalar programın iç
+dosyalarıdır ve gizlidir; silmeyin.
 
 VERİ GÜVENLİĞİ VE KİŞİSEL VERİLER
 - Kişisel verilerin bulunduğu yerler:
@@ -50,6 +51,8 @@ VERİ GÜVENLİĞİ VE KİŞİSEL VERİLER
   kaydettiği hiçbir alanı asla ezmez.
 
 ŞABLONLAR
+- Şablon klasörünü "Ayarlar ve hakkında" ekranındaki "Word şablonlarını aç"
+  düğmesiyle açabilirsiniz. Klasör Dosya Gezgini'nde gizlidir.
 - Templates\ klasöründeki 7 Word şablonu standart {{grup.alan}} değişken
   biçimini kullanır. Kendi şablonlarınızı düzenlerseniz uygulama var olan
   şablonlara dokunmaz; yalnızca eksik şablonları exe içinden tamamlar.
@@ -209,11 +212,15 @@ YEDEKLEME VE HAKKINDA
   sayılır.
 - Elle alınan yedekler otomatik silinmez.
 - Sol menü "Ayarlar ve hakkında" (veya F1): program sürümü, veri klasörünün
-  yolu ("Klasörü aç"), güncelleme ayarı ve üçüncü taraf lisansları.
-  "Listeyi kopyala" bütün listeyi panoya alır. Lisans metinleri dağıtım
-  paketindeki LISANSLAR.txt dosyasındadır.
+  yolu ("Klasörü aç"), Word şablonları, bu kılavuz, yapımcı bağlantıları,
+  güncelleme ayarı ve lisanslar. "Lisans metinlerini aç" programın ve
+  kullandığı bileşenlerin tam lisans metinlerini internetsiz gösterir.
 - Programın kaynak kodu: https://github.com/MetoisTaken/uzlastirma
-  Lisansı: AGPL-3.0 (LICENSE.TXT)
+  Lisansı: AGPL-3.0
+- Yapımcı: Metehan Beyaz
+  https://metehanbeyaz.com/
+  https://github.com/MetoisTaken
+  https://www.linkedin.com/in/metehanbyz/
 
 GÜNCELLEMELER
 - Program açılışta yeni sürüm olup olmadığına bakar. Varsa arka planda indirir,
@@ -224,7 +231,7 @@ GÜNCELLEMELER
 - Kapatmak için: "Ayarlar ve hakkında" → "Program açılınca güncellemeleri denetle
   ve kur". Açık kalması önerilir. Kapalıyken "Güncellemeleri denetle" ve "Şimdi
   güncelle" düğmelerini kullanabilirsiniz.
-- Güncelleme yalnız program dosyalarını yeniler. Veriler\, Dosyalar\ ve Templates\
+- Güncelleme yalnız program dosyasını yeniler. Veriler\, Dosyalar\ ve Templates\
   klasörlerinize dokunulmaz.
 - Program dijital olarak imzalı değildir. Windows ilk açılışta "Windows kişisel
   bilgisayarınızı korudu" uyarısını gösterirse "Ek bilgi → Yine de çalıştır"

@@ -129,9 +129,13 @@ cargo run -p uzlastirma-ui
 
 Hata bildirimi ve katkı için [CONTRIBUTING.md](CONTRIBUTING.md), kod yapısı için [docs/MIMARI.md](docs/MIMARI.md), belge şablonları için [docs/SABLON-DEGISKENLERI.md](docs/SABLON-DEGISKENLERI.md) dosyasına bakın. Güvenlik açıklarını lütfen [SECURITY.md](SECURITY.md) dosyasındaki yolla bildirin.
 
+## Yapımcı
+
+**Metehan Beyaz** · [metehanbeyaz.com](https://metehanbeyaz.com/) · [GitHub](https://github.com/MetoisTaken) · [LinkedIn](https://www.linkedin.com/in/metehanbyz/)
+
 ## Lisans
 
-[GNU AGPL v3.0](LICENSE.TXT) ile lisanslanmıştır. Kullanılan bileşenlerin lisansları dağıtım paketindeki `LISANSLAR.txt` dosyasındadır.
+[GNU AGPL v3.0](LICENSE.TXT) ile lisanslanmıştır. Kullanılan bileşenlerin lisans metinleri programın içindedir: **Ayarlar ve hakkında → Lisans metinlerini aç**.
 
 Bu proje Adalet Bakanlığı'na veya UYAP'a bağlı değildir. Üretilen belgeleri imzalamadan önce kontrol edin.
 

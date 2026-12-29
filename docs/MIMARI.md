@@ -20,18 +20,19 @@ Program, exe'nin yanında (veya `--data-dir` ile verilen klasörde) şunları ol
 | --- | --- |
 | `Veriler\data\uzlastirma.db` | Kayıtlar (SQLite) |
 | `Veriler\backups\` | ZIP yedekleri |
-| `Veriler\.uzlastirma-*` | Pencere, tema, sıralama ve güncelleme tercihleri |
+| `Veriler\.uzlastirma-*` | Pencere, tema, sıralama ve güncelleme tercihleri (gizli) |
 | `Veriler\hata-gunlugu.txt` | Beklenmeyen hata kaydı (kişisel veriler maskelenir) |
 | `Dosyalar\` | Üretilen Word ve PDF belgeleri |
-| `Templates\` | Word şablonları. Var olan dosyalara dokunulmaz, eksikler tamamlanır. |
+| `.uzlastirma-storage-id` | Veri klasörünün kimliği (gizli) |
+| `Templates\` | Word şablonları (gizli klasör). Var olan dosyalara dokunulmaz, eksikler tamamlanır. |
 
 ## Otomatik güncelleme
 
 1. Açılışta GitHub'ın `releases/latest` adresi ayrı bir iş parçacığında sorgulanır.
 2. Yeni sürüm varsa paket ve `SHA256SUMS.txt` aynı anda indirilir. Yalnızca GitHub'a ait HTTPS adresleri kabul edilir.
-3. Özet doğrulanır, paket program klasöründeki geçici bir klasöre açılır. Yalnızca bilinen dört program dosyası alınır.
+3. Özet doğrulanır, paket program klasöründeki geçici bir klasöre açılır. Yalnızca `Uzlastirma.exe` alınır.
 4. Kullanıcı programa dokunmadıysa program hemen yeniden başlar. Çalışıyorsa bir dakika boşta kalması veya programı kapatması beklenir. Açık dosya, kaydedilmemiş değişiklik, belge üretimi veya UYAP oturumu varken kendiliğinden yeniden başlatılmaz.
-5. Dosyalar pencere kapandıktan sonra yeniden adlandırılarak değiştirilir. Değişim başarısız olursa eski sürüm geri konur.
+5. Program dosyası pencere kapandıktan sonra yeniden adlandırılarak değiştirilir. Değişim başarısız olursa eski sürüm geri konur.
 
 `SHA256SUMS.txt` indirme hatalarını yakalar. Paketle aynı sürümde yayımlandığı için GitHub hesabının ele geçirilmesine karşı koruma sağlamaz.
 

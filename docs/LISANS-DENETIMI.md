@@ -1,13 +1,13 @@
 # Üçüncü taraf lisansları
 
-Projenin kendi kodu [AGPL-3.0-only](../LICENSE.TXT) ile lisanslıdır. Dağıtım paketindeki `LISANSLAR.txt`, Windows x64 programında kullanılan bileşenlerin listesini, lisans metinlerini ve telif bildirimlerini içerir.
+Projenin kendi kodu [AGPL-3.0-only](../LICENSE.TXT) ile lisanslıdır. Lisans metinleri ayrı dosya olarak dağıtılmaz, programın içine gömülür ve **Ayarlar ve hakkında → Lisans metinlerini aç** ile internetsiz açılır.
 
 | Kaynak | İçerik |
 | --- | --- |
 | `crates/ui/assets/third-party-licenses.txt` | Paket adı, sürüm ve lisans listesi. Programda **Ayarlar ve hakkında** ekranında da gösterilir. |
 | `crates/ui/assets/third-party-notices.txt` | Tam lisans metinleri ve telif bildirimleri |
 
-Paketleme betiği bu iki dosyayı `LISANSLAR.txt` olarak birleştirir. Cargo paketleri dışında SQLite (kamu malı), Rust standart kitaplığı, Unicode verileri ile Feather, Fluent ve Material simgeleri de listededir.
+`crates/ui/build.rs`, `LICENSE.TXT` ile bu iki dosyayı birleştirip sıkıştırır. Cargo paketleri dışında SQLite (kamu malı), Rust standart kitaplığı, Unicode verileri ile Feather, Fluent ve Material simgeleri de listededir.
 
 ## Slint
 
