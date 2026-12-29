@@ -98,6 +98,12 @@ pub(crate) fn install_window_chrome_hooks(ui: &MainWindow) {
             WindowEvent::Resized(_)
             | WindowEvent::Moved(_)
             | WindowEvent::ScaleFactorChanged { .. } => {
+                // macOS'ta winit bunu yanıtlarken çerçevesiz pencerenin biçimini geçici değiştirir;
+                // pencere oynar, yeni Moved/Resized gelir ve döngü hiç bitmez (winit#4071).
+                // Orada Slint'in izlediği durum okunur.
+                #[cfg(target_os = "macos")]
+                let maximized = win.is_maximized();
+                #[cfg(not(target_os = "macos"))]
                 let maximized = win
                     .with_winit_window(|w| w.is_maximized())
                     .unwrap_or_else(|| win.is_maximized());
