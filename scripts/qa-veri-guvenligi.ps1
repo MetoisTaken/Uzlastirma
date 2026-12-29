@@ -326,7 +326,7 @@ Scenario 'Yerleşim, ekranı kapla durumu ve eski tercihler korunur' {
     Check 'Normal konum geri geldi' ([Math]::Abs($b.L - ($w.L + 195)) -le 12 -and [Math]::Abs($b.T - ($w.T + 120)) -le 12)
     Stop-App $a
     # Program bu dosyaları gizler; .NET gizli dosyanın üzerine yazamaz.
-    '.uzlastirma-window', '.uzlastirma-theme' | ForEach-Object { [IO.File]::SetAttributes((Join-Path $prefs $_), 'Normal') }
+    Get-ChildItem -LiteralPath $prefs -Force -Filter '.uzlastirma-*' | ForEach-Object { $_.Attributes = 'Normal' }
     [IO.File]::WriteAllText((Join-Path $prefs '.uzlastirma-window'), '1024,700,99999,99999,0')
     [IO.File]::WriteAllText((Join-Path $prefs '.uzlastirma-theme'), 'light')
     $a = Open-Window $d @{ SLINT_SCALE_FACTOR = '1' } -PreservePreferences
@@ -404,7 +404,7 @@ Scenario 'Kısayollar: Ctrl+S kaydeder, kaydedilmemiş değişiklik varken Esc s
     Check 'Profil açıkken Yeni dosya etkin kalır' $newBtn.Current.IsEnabled
     # F1 ile Hakkında açılır ve Esc ile kapanır
     [QaWin]::Key($a.Handle, 0x70, 0x3B)
-    Check 'F1 Hakkında ekranını açar' (Wait-Until { Test-Name $a 'Üçüncü taraf lisansları' } 3)
+    Check 'F1 Hakkında ekranını açar' (Wait-Until { Test-Name $a 'Lisans metinlerini aç' } 3)
     [QaWin]::Key($a.Handle, 0x1B, 1)
     Check 'Hakkında ekranı Esc ile kapanır' (Wait-Until { -not (Test-Name $a 'Üçüncü taraf lisansları') } 3)
 }
@@ -618,7 +618,8 @@ Scenario 'Yarıda kesilen geri yükleme açılışta geri alınır' {
 $bytes = [IO.File]::ReadAllBytes($app)
 Check 'Program siyah komut penceresi açmaz' ([BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 0x3C) + 0x5C) -eq 2)
 $ver = (Get-Item $app).VersionInfo
-Check 'Dosya sürümü 1.1.0' ($ver.FileVersion -eq '1.1.0' -and $ver.ProductVersion -eq '1.1.0') "File=$($ver.FileVersion) Product=$($ver.ProductVersion)"
+$expected = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'Cargo.toml')), '(?m)^version = "(.+?)"').Groups[1].Value
+Check "Dosya sürümü $expected" ($ver.FileVersion -eq $expected -and $ver.ProductVersion -eq $expected) "File=$($ver.FileVersion) Product=$($ver.ProductVersion)"
 Check 'Ürün adı ve açıklaması dolu' ($ver.ProductName -eq 'Uzlaştırma' -and -not [string]::IsNullOrWhiteSpace($ver.FileDescription)) "Name=$($ver.ProductName) Desc=$($ver.FileDescription)"
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 ''
