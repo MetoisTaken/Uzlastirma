@@ -36,7 +36,6 @@ try {
     $newExe = Join-Path $pack 'Uzlastirma.exe'
     Copy-Item $Exe $newExe
     $stream = [IO.File]::Open($newExe, 'Append'); $mark = [Text.Encoding]::ASCII.GetBytes('QA-YENI-SURUM'); $stream.Write($mark, 0, $mark.Length); $stream.Close()
-    'yeni kilavuz' | Set-Content (Join-Path $pack 'KULLANIM.txt')
     $name = 'Uzlastirma-Portable-win-x64.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory((Split-Path $pack), (Join-Path $feed $name), 'Fastest', $false)
     $base = 'https://github.com/MetoisTaken/uzlastirma/releases/download/v99.0.0'
@@ -59,7 +58,9 @@ try {
         Copy-Item -Recurse $sample $dir
         New-Item -ItemType Directory -Force (Join-Path $dir 'Dosyalar'), (Join-Path $dir 'Templates') | Out-Null
         'kullanici belgesi' | Set-Content (Join-Path $dir 'Dosyalar\not.txt')
-        'eski kilavuz' | Set-Content (Join-Path $dir 'KULLANIM.txt')
+        # 1.1.0 paketinden kalan metin ve kullanıcının aynı adlı kendi dosyası
+        [IO.File]::WriteAllText((Join-Path $dir 'KULLANIM.txt'), 'UZLAŞTIRMA PROGRAMI — KULLANIM KILAVUZU')
+        'kullanicinin notu' | Set-Content (Join-Path $dir 'LICENSE.TXT')
         Copy-Item $Exe (Join-Path $dir 'Uzlastirma.exe')
         $dir
     }
@@ -76,7 +77,11 @@ try {
     $seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
     Check "Program kendiliğinden yeni sürümle açıldı ($seconds sn)" $restarted
     Check 'Program dosyası yenilendi' ((Hash $p) -eq $newHash)
-    Check 'Kılavuz yenilendi' ((Get-Content (Join-Path $d 'KULLANIM.txt')) -eq 'yeni kilavuz')
+    Check 'Eski paketin metni kaldırıldı' (Wait-Until { -not (Test-Path (Join-Path $d 'KULLANIM.txt')) } 3)
+    Check 'Aynı adlı kullanıcı dosyası kaldı' (Test-Path (Join-Path $d 'LICENSE.TXT'))
+    $hidden = { param($n) [bool]((Get-Item -Force (Join-Path $d $n)).Attributes -band [IO.FileAttributes]::Hidden) }
+    Check 'Şablon klasörü ve iç dosyalar gizli' ((& $hidden 'Templates') -and (& $hidden '.uzlastirma-storage-id') -and (& $hidden 'Veriler\.uzlastirma-window'))
+    Check 'Kayıt ve belge klasörleri görünür' (-not (& $hidden 'Veriler') -and -not (& $hidden 'Dosyalar'))
     Check 'Belgelere dokunulmadı' ((Get-Content (Join-Path $d 'Dosyalar\not.txt')) -eq 'kullanici belgesi')
     Check 'Geçici dosya kalmadı' (Wait-Until { (Leftovers $d).Count -eq 0 } 3) ((Leftovers $d) -join ', ')
     if ($restarted) {

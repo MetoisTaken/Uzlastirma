@@ -14,11 +14,10 @@ use uzlastirma_app_core::updater::{
 
 use crate::actions::{perform_leave, request_leave, requires_leave_confirmation, LeaveAction};
 use crate::notification::sync_message;
-use crate::startup::{read_preference, write_preference};
+use crate::startup::{read_preference, write_preference, EmbeddedText};
 use crate::{platform, view, AppState, MainWindow};
 
 const UPDATE_PREF_FILE: &str = ".uzlastirma-update";
-const SLINT_URL: &str = "https://slint.dev/";
 /// Kullanıcı açılıştan sonra programa dokunduysa, kendiliğinden yeniden başlatma için gereken boşta süre.
 const IDLE_BEFORE_RESTART: Duration = Duration::from_secs(60);
 
@@ -394,16 +393,29 @@ pub(crate) fn action_open_update_release(ui: &MainWindow, st: &mut AppState) {
     }
 }
 
-pub(crate) fn action_open_github_repo(ui: &MainWindow, st: &mut AppState) {
-    if let Err(err) = platform::open(GITHUB_REPO_URL) {
+/// "Hakkında" ekranındaki bağlantılar. Adresler yalnız burada tanımlıdır.
+pub(crate) fn action_open_link(ui: &MainWindow, st: &mut AppState, link: &str) {
+    let url = match link {
+        "website" => "https://metehanbeyaz.com/",
+        "github" => "https://github.com/MetoisTaken",
+        "linkedin" => "https://www.linkedin.com/in/metehanbyz/",
+        "repo" => GITHUB_REPO_URL,
+        "slint" => "https://slint.dev/",
+        _ => return,
+    };
+    if let Err(err) = platform::open(url) {
         st.controller.error(&format!("Tarayıcı açılamadı: {err}"));
         sync_message(ui, st);
     }
 }
 
-pub(crate) fn action_open_slint_site(ui: &MainWindow, st: &mut AppState) {
-    if let Err(err) = platform::open(SLINT_URL) {
-        st.controller.error(&format!("Tarayıcı açılamadı: {err}"));
+pub(crate) fn action_open_text(ui: &MainWindow, st: &mut AppState, text: EmbeddedText) {
+    let opened = text
+        .write_temp()
+        .map_err(|error| error.to_string())
+        .and_then(platform::open);
+    if let Err(err) = opened {
+        st.controller.error(&format!("Metin açılamadı: {err}"));
         sync_message(ui, st);
     }
 }

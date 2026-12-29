@@ -30,7 +30,58 @@ pub(crate) fn read_preference(base_dir: &Path, name: &str) -> Option<String> {
 }
 
 pub(crate) fn write_preference(base_dir: &Path, name: &str, text: &str) {
-    let _ = std::fs::write(crate::platform::data_folder(base_dir).join(name), text);
+    let path = crate::platform::data_folder(base_dir).join(name);
+    if std::fs::write(&path, text).is_ok() {
+        uzlastirma_persistence::hide(&path);
+    }
+}
+
+/// Kullanıcının elle açması gerekmeyen dosyaları ve şablon klasörünü gizler. Önceki
+/// sürümlerin görünür bıraktıkları da her açılışta buradan geçer.
+pub(crate) fn hide_internal_files(base_dir: &Path, templates_dir: &Path) {
+    uzlastirma_persistence::hide(templates_dir);
+    for dir in [base_dir.to_path_buf(), crate::platform::data_folder(base_dir)] {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            if entry.file_name().to_string_lossy().starts_with(".uzlastirma-") {
+                uzlastirma_persistence::hide(&entry.path());
+            }
+        }
+    }
+}
+
+const GUIDE_DEFLATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/kilavuz.df"));
+const LICENSES_DEFLATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/lisanslar.df"));
+
+#[derive(Clone, Copy)]
+pub(crate) enum EmbeddedText {
+    Guide,
+    Licenses,
+}
+
+impl EmbeddedText {
+    fn read(self) -> std::io::Result<Vec<u8>> {
+        use std::io::Read as _;
+        let packed = match self {
+            Self::Guide => GUIDE_DEFLATE,
+            Self::Licenses => LICENSES_DEFLATE,
+        };
+        // Not Defteri Türkçe harfleri her Windows sürümünde doğru okusun diye UTF-8 imi eklenir.
+        let mut text = b"\xef\xbb\xbf".to_vec();
+        flate2::read::DeflateDecoder::new(packed).read_to_end(&mut text)?;
+        Ok(text)
+    }
+
+    /// Metni geçici klasöre yazar; program klasörüne dosya bırakılmaz.
+    pub(crate) fn write_temp(self) -> std::io::Result<PathBuf> {
+        let dir = std::env::temp_dir().join("Uzlastirma");
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join(match self {
+            Self::Guide => "Kullanım kılavuzu.txt",
+            Self::Licenses => "Lisans metinleri.txt",
+        });
+        std::fs::write(&path, self.read()?)?;
+        Ok(path)
+    }
 }
 
 /// Word templates embedded into the executable so the portable app is fully
@@ -189,6 +240,25 @@ mod tests {
             read_preference(&base_dir, ".uzlastirma-theme").as_deref(),
             Some("dark")
         );
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            let hidden = |path: &Path| std::fs::metadata(path).unwrap().file_attributes() & 0x2 != 0;
+            assert!(hidden(&data_dir.join(".uzlastirma-theme")), "tercih dosyası gizli");
+            // Gizli dosyanın üzerine yazılabilir ve gizli kalır.
+            write_preference(&base_dir, ".uzlastirma-theme", "light");
+            assert_eq!(read_preference(&base_dir, ".uzlastirma-theme").as_deref(), Some("light"));
+            assert!(hidden(&data_dir.join(".uzlastirma-theme")));
+
+            // Önceki sürümün görünür bıraktıkları açılışta gizlenir, kullanıcı dosyaları görünür kalır.
+            let templates = ensure_templates(&base_dir, &base_dir);
+            std::fs::write(base_dir.join(".uzlastirma-storage-id"), "x").unwrap();
+            std::fs::write(base_dir.join("not.txt"), "x").unwrap();
+            hide_internal_files(&base_dir, &templates);
+            assert!(hidden(&templates) && hidden(&base_dir.join(".uzlastirma-storage-id")));
+            assert!(!hidden(&data_dir) && !hidden(&base_dir.join("not.txt")));
+            assert_eq!(ensure_templates(&base_dir, &base_dir), templates);
+        }
 
         // Mevcut olmayan hedefe yazma sessizce atlanır, çökmez.
         let missing = root.join("olmayan");
@@ -196,6 +266,26 @@ mod tests {
         assert!(!missing.exists());
 
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn gomulu_metinler_kilavuzu_ve_butun_lisanslari_icerir() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let lines = |text: &str| text.trim().lines().map(str::to_string).collect::<Vec<_>>();
+        let source = |path: &str| lines(&std::fs::read_to_string(root.join(path)).unwrap());
+        let embedded = |text: EmbeddedText| {
+            let text = String::from_utf8(text.read().unwrap()).unwrap();
+            lines(text.trim_start_matches('\u{feff}'))
+        };
+        assert_eq!(embedded(EmbeddedText::Guide), source("../../KULLANIM.txt"));
+        let opened = EmbeddedText::Guide.write_temp().unwrap();
+        assert_eq!(std::fs::read(opened).unwrap(), EmbeddedText::Guide.read().unwrap());
+        let licenses = embedded(EmbeddedText::Licenses);
+        for path in ["../../LICENSE.TXT", "assets/third-party-licenses.txt", "assets/third-party-notices.txt"] {
+            let part = source(path);
+            // İlk satırın girintisi kırpılabilir; karşılaştırma ikinci satırdan başlar.
+            assert!(licenses.windows(part.len() - 1).any(|w| w == &part[1..]), "{path} eksik");
+        }
     }
 
     #[test]

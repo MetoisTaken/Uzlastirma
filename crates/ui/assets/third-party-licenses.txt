@@ -3,7 +3,7 @@ Feather arayüz simgeleri — MIT
 Microsoft Fluent sistem simgeleri — MIT
 Material ok simgesi (Slint içinde) — Apache-2.0
 SQLite 3.55.0 motoru — kamu malı (Public Domain)
-Rust 1.97.1 standart kitaplığı — Apache-2.0 OR MIT (ek bildirimler pakette)
+Rust 1.97.1 standart kitaplığı — Apache-2.0 OR MIT (ek bildirimler lisans metinlerinde)
 Unicode karakter verileri — Unicode-3.0
 
 Windows x64 çalışma zamanı bağımlılıkları (237 Cargo paketi)

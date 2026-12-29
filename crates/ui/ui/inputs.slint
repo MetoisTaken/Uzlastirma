@@ -204,18 +204,6 @@ component AppEdit inherits InputFrame {
         input.set-selection-offsets(offset, offset);
     }
 
-    public function copy-all() {
-        let anchor = input.anchor-position-byte-offset;
-        let cursor = input.cursor-position-byte-offset;
-        let scroll-x = edit-scroll.content-x;
-        let scroll-y = edit-scroll.content-y;
-        input.select-all();
-        input.copy();
-        input.set-selection-offsets(anchor, cursor);
-        edit-scroll.content-x = scroll-x;
-        edit-scroll.content-y = scroll-y;
-    }
-
     ContextMenuArea {
         enabled: root.enabled;
         Menu {

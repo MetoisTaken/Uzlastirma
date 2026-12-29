@@ -325,6 +325,8 @@ Scenario 'Yerleşim, ekranı kapla durumu ve eski tercihler korunur' {
     $b = [QaWin]::Bounds($a.Handle)
     Check 'Normal konum geri geldi' ([Math]::Abs($b.L - ($w.L + 195)) -le 12 -and [Math]::Abs($b.T - ($w.T + 120)) -le 12)
     Stop-App $a
+    # Program bu dosyaları gizler; .NET gizli dosyanın üzerine yazamaz.
+    '.uzlastirma-window', '.uzlastirma-theme' | ForEach-Object { [IO.File]::SetAttributes((Join-Path $prefs $_), 'Normal') }
     [IO.File]::WriteAllText((Join-Path $prefs '.uzlastirma-window'), '1024,700,99999,99999,0')
     [IO.File]::WriteAllText((Join-Path $prefs '.uzlastirma-theme'), 'light')
     $a = Open-Window $d @{ SLINT_SCALE_FACTOR = '1' } -PreservePreferences

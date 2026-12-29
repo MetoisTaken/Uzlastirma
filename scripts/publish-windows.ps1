@@ -97,21 +97,11 @@ try {
     # böylece dist içinde denenmiş bir kopyanın kişisel verileri pakete giremez.
     $stage = Join-Path ([IO.Path]::GetTempPath()) ("uzlastirma-paket-" + [Guid]::NewGuid().ToString("N"))
     $package = Join-Path $stage $name
-    $files = @("Uzlastirma.exe", "LICENSE.TXT", "LISANSLAR.txt")
+    # Kılavuz ve lisans metinleri exe içindedir; paket tek dosyadır.
+    $files = @("Uzlastirma.exe")
     try {
         New-Item -ItemType Directory -Force $package | Out-Null
         Copy-Item -LiteralPath $exe -Destination (Join-Path $package "Uzlastirma.exe")
-        Copy-Item -LiteralPath (Join-Path $root "LICENSE.TXT") -Destination (Join-Path $package "LICENSE.TXT")
-        $assets = Join-Path $root "crates\ui\assets"
-        $inventory = [IO.File]::ReadAllText((Join-Path $assets "third-party-licenses.txt"))
-        $notices = [IO.File]::ReadAllText((Join-Path $assets "third-party-notices.txt"))
-        $licenseText = $inventory.TrimEnd() + "`r`n`r`n" + $notices
-        [IO.File]::WriteAllText((Join-Path $package "LISANSLAR.txt"), $licenseText, [Text.UTF8Encoding]::new($true))
-        $usage = Join-Path $root "KULLANIM.txt"
-        if (Test-Path -LiteralPath $usage) {
-            Copy-Item -LiteralPath $usage -Destination (Join-Path $package "KULLANIM.txt")
-            $files += "KULLANIM.txt"
-        }
 
         $stagedZip = Join-Path $stage "$name.zip"
         Compress-Archive -Path $package -DestinationPath $stagedZip

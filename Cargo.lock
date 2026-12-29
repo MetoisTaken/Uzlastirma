@@ -5215,7 +5215,7 @@ dependencies = [
 
 [[package]]
 name = "uzlastirma-app-core"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -5232,7 +5232,7 @@ dependencies = [
 
 [[package]]
 name = "uzlastirma-documents"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "docxide-pdf",
@@ -5249,7 +5249,7 @@ dependencies = [
 
 [[package]]
 name = "uzlastirma-domain"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "uuid",
@@ -5257,7 +5257,7 @@ dependencies = [
 
 [[package]]
 name = "uzlastirma-persistence"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "rusqlite",
@@ -5272,7 +5272,7 @@ dependencies = [
 
 [[package]]
 name = "uzlastirma-ui"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "cookie",
@@ -5294,7 +5294,7 @@ dependencies = [
 
 [[package]]
 name = "uzlastirma-uyap"
-version = "1.1.0"
+version = "1.1.1"
 dependencies = [
  "chrono",
  "serde",

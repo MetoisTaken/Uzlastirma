@@ -339,6 +339,7 @@ export global ViewState {
     callback new_party();
     callback retry_data();
     callback open_data_folder();
+    callback open_templates_folder();
 
     callback generate_offers();
     callback generate_report();
@@ -383,6 +384,7 @@ export global ViewState {
     callback cancel_update();
     callback update_poll();
     callback open_update_release();
-    callback open_github_repo();
-    callback open_slint_site();
+    callback open_link(string);
+    callback open_guide();
+    callback open_licenses();
 }

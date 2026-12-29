@@ -91,18 +91,75 @@ export component AboutScreen inherits AppScroll {
                     spacing: AppTheme.space-8;
                     flex-wrap: wrap;
                     ActionButton {
-                        label: "GitHub deposu";
+                        label: "Kullanım kılavuzu";
+                        icon: "file";
+                        compact: true;
+                        subtle: true;
+                        clicked => { ViewState.open_guide(); }
+                    }
+                    ActionButton {
+                        label: "Kaynak kodu";
                         icon: "external";
                         compact: true;
                         subtle: true;
-                        clicked => { ViewState.open_github_repo(); }
+                        clicked => { ViewState.open_link("repo"); }
                     }
                     ActionButton {
                         label: "Made with Slint";
                         icon: "external";
                         compact: true;
                         subtle: true;
-                        clicked => { ViewState.open_slint_site(); }
+                        clicked => { ViewState.open_link("slint"); }
+                    }
+                }
+
+                HLine { }
+
+                HorizontalLayout {
+                    spacing: AppTheme.space-12;
+                    cross-axis-alignment: center;
+                    IconTile {
+                        icon: "user";
+                        bg: AppTheme.surface-2;
+                        tint: AppTheme.text-2;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: AppTheme.space-4;
+                        LabelText { text: "Yapımcı"; }
+                        Text {
+                            text: "Metehan Beyaz";
+                            color: AppTheme.text;
+                            font-size: AppTheme.font-16;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                FlexboxLayout {
+                    spacing: AppTheme.space-8;
+                    flex-wrap: wrap;
+                    ActionButton {
+                        label: "metehanbeyaz.com";
+                        icon: "external";
+                        compact: true;
+                        subtle: true;
+                        clicked => { ViewState.open_link("website"); }
+                    }
+                    ActionButton {
+                        label: "GitHub";
+                        icon: "external";
+                        compact: true;
+                        subtle: true;
+                        clicked => { ViewState.open_link("github"); }
+                    }
+                    ActionButton {
+                        label: "LinkedIn";
+                        icon: "external";
+                        compact: true;
+                        subtle: true;
+                        clicked => { ViewState.open_link("linkedin"); }
                     }
                 }
 
@@ -126,13 +183,20 @@ export component AboutScreen inherits AppScroll {
                             font-size: AppTheme.font-12;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
+                        FlexboxLayout {
                             padding-top: AppTheme.space-4;
-                            alignment: start;
+                            spacing: AppTheme.space-8;
+                            flex-wrap: wrap;
                             ActionButton {
                                 label: "Klasörü aç";
                                 icon: "folder";
                                 clicked => { ViewState.open_data_folder(); }
+                            }
+                            ActionButton {
+                                label: "Word şablonlarını aç";
+                                icon: "folder";
+                                subtle: true;
+                                clicked => { ViewState.open_templates_folder(); }
                             }
                         }
                     }
@@ -302,24 +366,25 @@ export component AboutScreen inherits AppScroll {
                     spacing: AppTheme.space-12;
                     cross-axis-alignment: center;
                     Text {
-                        text: "Üçüncü taraf lisansları";
+                        text: "Lisanslar";
                         horizontal-stretch: 1;
                         color: AppTheme.text;
                         font-size: AppTheme.font-16;
                         font-weight: 600;
                     }
                     ActionButton {
-                        label: "Listeyi kopyala";
-                        clicked => { licenses.copy-all(); }
+                        label: "Lisans metinlerini aç";
+                        icon: "file";
+                        clicked => { ViewState.open_licenses(); }
                     }
                 }
                 Text {
-                    text: "Tam lisans metinleri ve telif bildirimleri dağıtım paketindeki LISANSLAR.txt dosyasındadır.";
+                    text: "Program AGPL-3.0 ile lisanslıdır. Kullanılan bileşenler aşağıdadır; tam metinler ve telif bildirimleri programın içindedir.";
                     color: AppTheme.text-2;
                     font-size: AppTheme.font-14;
                     wrap: word-wrap;
                 }
-                licenses := AppTextArea {
+                AppTextArea {
                     label: "Lisans listesi";
                     horizontal-stretch: 1;
                     control-height: 6 * AppTheme.input-height;

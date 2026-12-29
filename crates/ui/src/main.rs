@@ -205,6 +205,7 @@ fn run(startup_args: &startup::StartupArgs) -> Result<(), Box<dyn std::error::Er
             }
         }
     };
+    startup::hide_internal_files(base_dir, &templates_dir);
     let mut controller = Controller::new(store, templates_dir);
     controller.set_case_sort(actions::initial_case_sort(base_dir));
     let initial_mode = initial_theme_mode(base_dir);

@@ -107,6 +107,8 @@ function Start-App {
     if (-not $PreservePreferences) {
         $dir = Join-Path $Data 'Veriler'
         New-Item -ItemType Directory -Force $dir | Out-Null
+        # Program bu dosyaları gizler; .NET gizli dosyanın üzerine yazamaz.
+        Get-ChildItem -LiteralPath $dir -Force -Filter '.uzlastirma-*' | ForEach-Object { $_.Attributes = 'Normal' }
         [IO.File]::WriteAllText((Join-Path $dir '.uzlastirma-theme'), $Theme)
         [IO.File]::WriteAllText((Join-Path $dir '.uzlastirma-window'), $Size)
     }

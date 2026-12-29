@@ -183,6 +183,10 @@ pub(crate) fn register_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) 
         let folder = st.controller.store.root().to_path_buf();
         open_folder(ui, st, &folder)
     });
+    on!(on_open_templates_folder, |ui, st| {
+        let folder = st.controller.templates_dir.clone();
+        open_folder(ui, st, &folder)
+    });
 
     // Anasayfa: yazılacak form alanı yoktur; arama her tuşta çalıştığı için hafif tutulur.
     {
@@ -368,6 +372,7 @@ pub(crate) fn register_callbacks(ui: &MainWindow, state: Rc<RefCell<AppState>>) 
     on!(raw on_auto_update_changed, |ui, st| action_auto_update_changed(ui, st));
     on!(raw on_cancel_update, |_ui, st| action_cancel_update(st));
     on!(raw on_open_update_release, |ui, st| action_open_update_release(ui, st));
-    on!(raw on_open_github_repo, |ui, st| action_open_github_repo(ui, st));
-    on!(raw on_open_slint_site, |ui, st| action_open_slint_site(ui, st));
+    on!(raw on_open_link, |ui, st, link| action_open_link(ui, st, &link));
+    on!(raw on_open_guide, |ui, st| action_open_text(ui, st, crate::startup::EmbeddedText::Guide));
+    on!(raw on_open_licenses, |ui, st| action_open_text(ui, st, crate::startup::EmbeddedText::Licenses));
 }

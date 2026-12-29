@@ -2,9 +2,8 @@
 //!
 //! - Yalnızca resmî GitHub deposunun (`MetoisTaken/uzlastirma`) HTTPS yayınlarını okur.
 //! - İndirilen paketin SHA-256 özetini `SHA256SUMS.txt` ile zorunlu olarak doğrular.
-//! - Paket içinden yalnız bilinen uygulama dosyalarını (`Uzlastirma.exe`, `KULLANIM.txt`,
-//!   `LICENSE.TXT`, `LISANSLAR.txt`) alır; `Veriler\`, `Dosyalar\` ve `Templates\` klasörlerine
-//!   asla dokunmaz.
+//! - Paket içinden yalnız `Uzlastirma.exe` dosyasını alır; `Veriler\`, `Dosyalar\` ve
+//!   `Templates\` klasörlerine asla dokunmaz.
 //! - Windows üzerinde çalışan ikiliyi harici betik veya konsol penceresi açmadan atomik yeniden
 //!   adlandırma ve geri alma (rollback) korumasıyla günceller.
 
@@ -25,11 +24,11 @@ pub const LATEST_RELEASE_API_URL: &str =
 pub const PORTABLE_ZIP_ASSET_NAME: &str = "Uzlastirma-Portable-win-x64.zip";
 pub const CHECKSUMS_ASSET_NAME: &str = "SHA256SUMS.txt";
 
-const ALLOWED_PACKAGE_FILES: &[&str] = &[
-    EXE_FILE,
-    "KULLANIM.txt",
-    "LICENSE.TXT",
-    "LISANSLAR.txt",
+/// 1.1.0 paketinde ayrı duran metinler ve ilk sözcükleri. İçerikleri artık programın içindedir.
+const RETIRED_PACKAGE_TEXTS: [(&str, &str); 3] = [
+    ("KULLANIM.txt", "UZLAŞTIRMA PROGRAMI"),
+    ("LICENSE.TXT", "GNU AFFERO GENERAL PUBLIC LICENSE"),
+    ("LISANSLAR.txt", "Slint "),
 ];
 const MAX_API_BYTES: u64 = 2 * 1024 * 1024;
 const MAX_CHECKSUM_BYTES: u64 = 64 * 1024;
@@ -81,7 +80,6 @@ impl DownloadProgress {
 pub struct StagedUpdate {
     pub version: String,
     dir: PathBuf,
-    files: Vec<&'static str>,
 }
 
 impl StagedUpdate {
@@ -566,21 +564,14 @@ fn verify_directory_writable(dir: &Path) -> Result<(), String> {
     }
 }
 
-fn allowed_package_file_name(entry_name: &str) -> Option<&'static str> {
+/// Paketin kökündeki veya tek üst klasöründeki `Uzlastirma.exe` mi?
+fn is_program_entry(entry_name: &str) -> bool {
     let normalized = entry_name.replace('\\', "/");
     if normalized.starts_with('/') || normalized.contains("..") {
-        return None;
+        return false;
     }
     let parts: Vec<&str> = normalized.split('/').filter(|s| !s.is_empty()).collect();
-    let candidate = match parts.as_slice() {
-        [file] => *file,
-        [root, file] if !root.is_empty() => *file,
-        _ => return None,
-    };
-    ALLOWED_PACKAGE_FILES
-        .iter()
-        .copied()
-        .find(|allowed| allowed.eq_ignore_ascii_case(candidate))
+    matches!(parts.as_slice(), [file] | [_, file] if file.eq_ignore_ascii_case(EXE_FILE))
 }
 
 fn stage_update_from_zip(
@@ -593,10 +584,9 @@ fn stage_update_from_zip(
     fs::create_dir_all(&dir)
         .map_err(|_| "Güncelleme hazırlık klasörü oluşturulamadı.".to_string())?;
     match extract_package(zip_path, &dir, min_exe_bytes) {
-        Ok(files) => Ok(StagedUpdate {
+        Ok(()) => Ok(StagedUpdate {
             version: version.to_string(),
             dir,
-            files,
         }),
         Err(err) => {
             let _ = fs::remove_dir_all(&dir);
@@ -609,13 +599,13 @@ fn extract_package(
     zip_path: &Path,
     dir: &Path,
     min_exe_bytes: u64,
-) -> Result<Vec<&'static str>, String> {
+) -> Result<(), String> {
     let zip_file = File::open(zip_path)
         .map_err(|_| "İndirilen güncelleme arşivi açılamadı.".to_string())?;
     let mut archive = zip::ZipArchive::new(zip_file)
         .map_err(|_| "İndirilen güncelleme arşivi bozuk.".to_string())?;
 
-    let mut files: Vec<&'static str> = Vec::new();
+    let exe = dir.join(EXE_FILE);
     for idx in 0..archive.len() {
         let entry = archive
             .by_index(idx)
@@ -626,29 +616,24 @@ fn extract_package(
         let Ok(entry_name) = entry.name() else {
             continue;
         };
-        let Some(allowed_name) = allowed_package_file_name(entry_name.as_ref()) else {
+        if !is_program_entry(entry_name.as_ref()) {
             continue;
-        };
-        let mut out = File::create(dir.join(allowed_name))
-            .map_err(|_| format!("Güncelleme dosyası yazılamadı: {allowed_name}"))?;
+        }
+        let mut out = File::create(&exe)
+            .map_err(|_| format!("Güncelleme dosyası yazılamadı: {EXE_FILE}"))?;
         let copied = io::copy(&mut entry.take(MAX_PACKAGE_BYTES + 1), &mut out)
-            .map_err(|_| format!("Güncelleme dosyası açılamadı: {allowed_name}"))?;
+            .map_err(|_| format!("Güncelleme dosyası açılamadı: {EXE_FILE}"))?;
         if copied > MAX_PACKAGE_BYTES {
             return Err("Güncelleme arşivindeki dosya beklenenden büyük.".to_string());
         }
         out.sync_all()
-            .map_err(|_| format!("Güncelleme dosyası yazılamadı: {allowed_name}"))?;
-        if !files.contains(&allowed_name) {
-            files.push(allowed_name);
-        }
+            .map_err(|_| format!("Güncelleme dosyası yazılamadı: {EXE_FILE}"))?;
     }
 
-    let exe = dir.join(EXE_FILE);
     if !exe.is_file() {
         return Err("Güncelleme paketinde Uzlastirma.exe bulunamadı.".to_string());
     }
-    validate_pe_executable(&exe, min_exe_bytes)?;
-    Ok(files)
+    validate_pe_executable(&exe, min_exe_bytes)
 }
 
 /// Hazır bekleyen güncellemeyi yerine koyar. Yeni exe yerleşemezse eskisi geri konur;
@@ -660,9 +645,6 @@ pub fn apply_staged_update(staged: StagedUpdate, current_exe: &Path) -> Result<(
 }
 
 fn swap_files(staged: &StagedUpdate, current_exe: &Path) -> Result<(), String> {
-    let exe_dir = current_exe
-        .parent()
-        .ok_or_else(|| "Uygulama klasörü bulunamadı.".to_string())?;
     let backup_exe = backup_exe_path(current_exe);
     let _ = fs::remove_file(&backup_exe);
     fs::rename(current_exe, &backup_exe).map_err(|_| {
@@ -672,10 +654,6 @@ fn swap_files(staged: &StagedUpdate, current_exe: &Path) -> Result<(), String> {
     if let Err(err) = move_file_replacing(&staged.dir.join(EXE_FILE), current_exe) {
         let _ = fs::rename(&backup_exe, current_exe);
         return Err(format!("Yeni uygulama dosyası yerleştirilemedi: {err}"));
-    }
-    // Kılavuz ve lisans dosyaları yenilenemezse program yine de çalışır.
-    for name in staged.files.iter().filter(|name| **name != EXE_FILE) {
-        let _ = move_file_replacing(&staged.dir.join(name), &exe_dir.join(name));
     }
     Ok(())
 }
@@ -734,6 +712,9 @@ pub fn cleanup_previous_executable(current_exe: &Path) -> bool {
         let _ = fs::remove_file(&backup);
     }
     if let Some(dir) = current_exe.parent() {
+        if updated {
+            remove_retired_texts(dir);
+        }
         if let Ok(entries) = fs::read_dir(dir) {
             for entry in entries.flatten() {
                 if let Some(name) = entry.file_name().to_str() {
@@ -746,6 +727,19 @@ pub fn cleanup_previous_executable(current_exe: &Path) -> bool {
         }
     }
     updated
+}
+
+/// Eski paketin bıraktığı metinleri siler. Aynı adlı ama başka içerikli dosyaya dokunmaz.
+fn remove_retired_texts(dir: &Path) {
+    for (name, opening) in RETIRED_PACKAGE_TEXTS {
+        let path = dir.join(name);
+        let mut head = Vec::new();
+        let read = File::open(&path).and_then(|file| file.take(256).read_to_end(&mut head));
+        let text = String::from_utf8_lossy(&head);
+        if read.is_ok() && text.trim_start_matches('\u{feff}').trim_start().starts_with(opening) {
+            let _ = fs::remove_file(&path);
+        }
+    }
 }
 
 /// Güncelleme sonrası yeni sürümün, eski sürüm kapanana kadar en fazla 10 saniye beklemesini sağlar.
@@ -1393,6 +1387,9 @@ mod tests {
         fs::write(veriler_dir.join("uzlastirma.db"), b"user-db").unwrap();
         fs::write(dosyalar_dir.join("belge.docx"), b"user-doc").unwrap();
         fs::write(templates_dir.join("custom.docx"), b"user-tpl").unwrap();
+        fs::write(app_dir.join("KULLANIM.txt"), "UZLAŞTIRMA PROGRAMI — KULLANIM KILAVUZU").unwrap();
+        fs::write(app_dir.join("LISANSLAR.txt"), "\u{feff}Slint 1.19.1").unwrap();
+        fs::write(app_dir.join("LICENSE.TXT"), "kullanıcının kendi notu").unwrap();
 
         let zip_path = root.join("release.zip");
         {
@@ -1426,7 +1423,6 @@ mod tests {
         apply_staged_update(staged, &current_exe).unwrap();
         assert!(!stage_dir.exists());
         assert!(fs::read(&current_exe).unwrap().starts_with(b"MZ-NEW-BINARY-"));
-        assert_eq!(fs::read_to_string(app_dir.join("KULLANIM.txt")).unwrap(), "yeni kilavuz");
         // Kullanıcı verileri kesinlikle dokunulmamış:
         assert_eq!(fs::read(veriler_dir.join("uzlastirma.db")).unwrap(), b"user-db");
         assert_eq!(fs::read(dosyalar_dir.join("belge.docx")).unwrap(), b"user-doc");
@@ -1437,6 +1433,10 @@ mod tests {
         // Sonraki açılış temizliği .onceki dosyasını siler.
         assert!(cleanup_previous_executable(&current_exe));
         assert!(!backup_exe_path(&current_exe).exists());
+        // Eski paketin metinleri gider, kullanıcının aynı adlı dosyası kalır.
+        assert!(!app_dir.join("KULLANIM.txt").exists());
+        assert!(!app_dir.join("LISANSLAR.txt").exists());
+        assert!(app_dir.join("LICENSE.TXT").is_file());
         assert!(!cleanup_previous_executable(&current_exe));
 
         let _ = fs::remove_dir_all(&root);
@@ -1450,7 +1450,6 @@ mod tests {
         let staged = StagedUpdate {
             version: "1.2.0".into(),
             dir: dir.path().join("silinmis-hazirlik-klasoru"),
-            files: vec![EXE_FILE],
         };
         assert!(apply_staged_update(staged, &current_exe).is_err());
         assert_eq!(fs::read(&current_exe).unwrap(), b"MZ-OLD-BINARY");
