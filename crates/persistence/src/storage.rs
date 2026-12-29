@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use uuid::Uuid;
 
-use crate::paths::reject_links;
+use crate::paths::{hide, reject_links};
 
 /// Marker file kept in the parent folder of the data root.
 pub const STORAGE_MARKER_NAME: &str = ".uzlastirma-storage-id";
@@ -175,6 +175,7 @@ fn ensure_identity(marker: &Path) -> Option<String> {
                 // The marker keeps whatever was written even if flushing fails;
                 // a partial file is rejected as an invalid identity below.
                 let _ = file.write_all(identity.as_bytes()).and_then(|_| file.sync_all());
+                hide(marker);
             }
             // Another initializer owns the marker; read its identity instead.
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}

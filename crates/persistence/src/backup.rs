@@ -9,7 +9,7 @@ use uuid::Uuid;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
-use crate::paths::{is_reparse_point, is_within, normalize_path, reject_links, to_slash};
+use crate::paths::{hide, is_reparse_point, is_within, normalize_path, reject_links, to_slash};
 
 #[derive(Debug, Clone, Default)]
 pub struct BackupResult {
@@ -901,7 +901,14 @@ pub fn copy_tree(source: &Path, destination: &Path, excluded_top: Option<&str>) 
         if metadata.is_dir() {
             copy_tree(&path, &target, None)?;
         } else {
+            // Windows gizli bir dosyanın üzerine kopyalamaz; hazırlık kopyasındaki eskisi önce silinir.
+            if target.is_file() {
+                fs::remove_file(&target).map_err(|e| e.to_string())?;
+            }
             fs::copy(&path, &target).map_err(|e| e.to_string())?;
+            if entry.file_name().to_string_lossy().starts_with(".uzlastirma-") {
+                hide(&target);
+            }
         }
     }
     Ok(())

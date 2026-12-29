@@ -46,6 +46,39 @@ pub(crate) fn is_reparse_point(metadata: &fs::Metadata) -> bool {
     false
 }
 
+/// Programın kendi dosyasını veya klasörünü Dosya Gezgini'nde gizler. Salt okunur ortamda
+/// gizlenemezse program yine çalışır; bu yüzden hata bildirilmez.
+pub fn hide(path: &Path) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+        const FILE_ATTRIBUTE_NORMAL: u32 = 0x80;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn SetFileAttributesW(path: *const u16, attributes: u32) -> i32;
+        }
+        let Ok(metadata) = fs::symlink_metadata(path) else {
+            return;
+        };
+        let attributes = metadata.file_attributes();
+        if attributes & FILE_ATTRIBUTE_HIDDEN != 0 || is_reparse_point(&metadata) {
+            return;
+        }
+        let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        // SAFETY: yol sıfırla biter ve çağrı süresince yaşar.
+        unsafe {
+            SetFileAttributesW(
+                wide.as_ptr(),
+                (attributes & !FILE_ATTRIBUTE_NORMAL) | FILE_ATTRIBUTE_HIDDEN,
+            );
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = path;
+}
+
 /// Rejects redirected ancestors before a managed write can follow a junction or symlink.
 pub fn reject_links(path: &Path) -> Result<(), String> {
     let full = normalize_path(path);

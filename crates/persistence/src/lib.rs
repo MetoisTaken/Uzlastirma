@@ -10,7 +10,7 @@ mod uyap_sync;
 
 pub use auto_backup_config::AutoBackupConfig;
 pub use backup::{BackupResult, BackupService};
-pub use paths::{is_within, normalize_path, reject_links, CaseDocumentPaths};
+pub use paths::{hide, is_within, normalize_path, reject_links, CaseDocumentPaths};
 pub use storage::{
     PortableStorageProbe, StorageAccessMonitor, APP_FOLDER_ISSUE, DATABASE_ISSUE,
     DATABASE_RECREATION_ISSUE, DATA_FOLDER_ISSUE, DEFAULT_GRACE_PERIOD, DEFAULT_PROBE_TIMEOUT,

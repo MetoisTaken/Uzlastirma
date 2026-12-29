@@ -53,6 +53,35 @@ fn geri_yukleme_artiklari_silinir_eski_kayitlar_asla_silinmez() {
     assert_eq!(hidden(&base.join(".Belgeler")), [".Dosyalar-previous-1"]);
 }
 
+#[test]
+fn gizli_dosyalar_yedekten_geri_yuklemeyi_engellemez() {
+    let dir = tempfile::tempdir().unwrap();
+    let (data, docs) = (dir.path().join("Veriler"), dir.path().join("Dosyalar"));
+    drop(Store::open_portable(dir.path()).unwrap());
+    let files = [data.join(".uzlastirma-theme"), docs.join("belge.txt")];
+    let fill = |text: &str| {
+        for file in &files {
+            write(file.clone(), text);
+            uzlastirma_persistence::hide(file);
+        }
+    };
+    fill("yedekteki");
+    let service = BackupService::new(&data, data.join("backups"), Some(&docs));
+    let backup = service.create_automatic_backup_if_due(Utc::now()).unwrap();
+    assert!(backup.succeeded);
+    fill("sonraki");
+    let archive = fs::read_dir(data.join("backups"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .find(|path| path.extension().is_some_and(|e| e == "zip"))
+        .unwrap();
+    let restored = service.restore(&archive, &data, Some(&docs));
+    assert!(restored.succeeded, "{:?}", restored.errors);
+    for file in &files {
+        assert_eq!(fs::read_to_string(file).unwrap(), "yedekteki", "{}", file.display());
+    }
+}
+
 /// Eski hâlinde bir belgesi olan kurulum; `Veriler` içindeki "surum" eski ile yeniyi ayırır.
 fn installation() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();

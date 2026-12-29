@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::paths::reject_links;
+use crate::paths::{hide, reject_links};
 
 pub const AUTO_BACKUP_CONFIG_FILE: &str = ".uzlastirma-auto-backup";
 
@@ -72,5 +72,6 @@ pub fn save_config(data_root: &Path, config: AutoBackupConfig) -> Result<(), Str
         let _ = fs::remove_file(&tmp);
         return Err(format!("Ayar dosyası güncellenemedi ({err})."));
     }
+    hide(&path);
     Ok(())
 }
